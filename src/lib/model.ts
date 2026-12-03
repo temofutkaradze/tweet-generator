@@ -1,5 +1,5 @@
 export type PostType = "post" | "reply" | "quote" | "thread" | "poll";
-export type ThemeName = "light" | "dark" | "custom-light" | "custom-dark";
+export type ThemeName = "light" | "dark" | "dim" | "custom-light" | "custom-dark";
 export type MetricKey = "replies" | "reposts" | "likes" | "views" | "bookmarks";
 export type ImageFit = "cover" | "contain";
 
@@ -237,7 +237,7 @@ export const BUILT_IN_TEMPLATES: ProjectTemplate[] = [
 
 export function compactNumber(value: number, format: TweetProject["engagement"]["numberFormat"]): string {
   if (format === "full") return new Intl.NumberFormat("en-US").format(value);
-  if (value >= 1_000_000) return `${Number((value / 1_000_000).toFixed(value >= 10_000_000 ? 0 : 1))}M`;
+  if (value >= 999_500) return `${Number((value / 1_000_000).toFixed(value >= 10_000_000 ? 0 : 1))}M`;
   if (value >= 1_000) return `${Number((value / 1_000).toFixed(value >= 100_000 ? 0 : 1))}K`;
   return new Intl.NumberFormat("en-US").format(value);
 }

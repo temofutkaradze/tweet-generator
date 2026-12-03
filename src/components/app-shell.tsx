@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowDownToLine, Check, ChevronDown, Command, Copy, Download, Eye, FilePlus2, Layers3, Minus, Moon, RotateCcw, Redo2, Save, Sun, Undo2, X } from "lucide-react";
 import EditorSidebar from "@/components/editor-sidebar";
 import ExportDialog from "@/components/export-dialog";
@@ -25,7 +25,7 @@ function normalizeImportedProject(imported: TweetProject): TweetProject {
     content: {
       ...DEFAULT_PROJECT.content,
       ...imported.content,
-      align: ["left", "center", "right"].includes(imported.content.align) ? imported.content.align : DEFAULT_PROJECT.content.align,
+      align: ["left", "center", "right"].includes(imported.content?.align) ? imported.content.align : DEFAULT_PROJECT.content.align,
     },
     media: Array.isArray(imported.media) ? imported.media.filter((item) => item && typeof item.id === "string" && typeof item.src === "string").slice(0, 4) : DEFAULT_PROJECT.media,
     engagement: {
@@ -53,6 +53,13 @@ function normalizeImportedProject(imported: TweetProject): TweetProject {
   };
 }
 
+const PHONE_QUERY = "(max-width: 760px)";
+function subscribeToPhone(onChange: () => void) {
+  const media = window.matchMedia(PHONE_QUERY);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+
 export default function AppShell() {
   const uiTheme = useUiTheme();
   const [project, setProject] = useState<TweetProject>(DEFAULT_PROJECT);
@@ -65,14 +72,34 @@ export default function AppShell() {
   const [exportOpen, setExportOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [libraryTab, setLibraryTab] = useState<LibraryTab>("templates");
-  const [previewZoom, setPreviewZoom] = useState(90);
+  const [previewZoom, setPreviewZoom] = useState(100);
   const [mobileView, setMobileView] = useState<MobileView>("editor");
   const [history, setHistory] = useState<TweetProject[]>([DEFAULT_PROJECT]);
   const [historyIndex, setHistoryIndex] = useState(0);
+  const isPhone = useSyncExternalStore(subscribeToPhone, () => window.matchMedia(PHONE_QUERY).matches, () => false);
   const artworkRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const [canvasWidth, setCanvasWidth] = useState(0);
+  const [artworkHeight, setArtworkHeight] = useState(0);
   const saveTimer = useRef<number | undefined>(undefined);
   const historyTimer = useRef<number | undefined>(undefined);
   const noticeTimer = useRef<number | undefined>(undefined);
+
+  // The artwork is always laid out at its real width and only scaled visually,
+  // so the exported image is identical on phones and desktops.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const artwork = artworkRef.current;
+    if (!canvas || !artwork) return;
+    const observer = new ResizeObserver(() => {
+      const style = getComputedStyle(canvas);
+      setCanvasWidth(canvas.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
+      setArtworkHeight(artwork.offsetHeight);
+    });
+    observer.observe(canvas);
+    observer.observe(artwork);
+    return () => observer.disconnect();
+  }, []);
 
   const showNotice = useCallback((message: string) => {
     setNotice(message);
@@ -266,6 +293,8 @@ export default function AppShell() {
 
   const duplicateCurrent = () => saveProjectAs(`${project.title || "Untitled project"} copy`);
   const toggleTheme = () => toggleUiTheme(uiTheme);
+  const artworkWidth = project.appearance.postWidth + 80;
+  const previewScale = (canvasWidth ? Math.min(1, canvasWidth / artworkWidth) : 1) * (previewZoom / 100);
 
   return (
     <main className="app-shell">
@@ -276,11 +305,12 @@ export default function AppShell() {
         <div className="topbar-center-actions"><button className="toolbar-button" type="button" onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)"><Undo2 size={16} /><span>Undo</span></button><button className="toolbar-button" type="button" onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)"><Redo2 size={16} /><span>Redo</span></button><span className="toolbar-rule" /><button className="toolbar-button reset-button" type="button" onClick={() => { setProject({ ...DEFAULT_PROJECT, id: currentProjectId }); showNotice("Post reset"); }} title="Reset to the starter post"><RotateCcw size={15} /><span>Reset</span></button></div>
         <div className="topbar-actions"><span className={`save-state ${saving ? "is-saving" : ""}`}><i />{saving ? "Saving" : "Saved"}</span><button className="theme-toggle" type="button" aria-label={`Switch to ${uiTheme === "dark" ? "light" : "dark"} mode`} onClick={toggleTheme} title={`Switch to ${uiTheme === "dark" ? "light" : "dark"} mode`}>{uiTheme === "dark" ? <Sun size={15} /> : <Moon size={15} />}<span>{uiTheme === "dark" ? "Light mode" : "Dark mode"}</span></button><button className="toolbar-button library-trigger" type="button" aria-label="Open templates" onClick={() => openLibrary("templates")}><Layers3 size={16} /><span>Templates</span></button><button className="toolbar-button projects-trigger" type="button" aria-label="Manage projects" onClick={() => openLibrary("projects")}><Save size={16} /><span>Projects</span></button><button className="primary-button export-button" type="button" aria-label="Export post artwork" onClick={openExport}><ArrowDownToLine size={16} /><span>Export</span></button></div>
       </header>
+      <div className="mobile-actions"><button type="button" onClick={undo} disabled={!canUndo}><Undo2 size={16} />Undo</button><button type="button" onClick={redo} disabled={!canRedo}><Redo2 size={16} />Redo</button><button type="button" onClick={() => { setProject({ ...DEFAULT_PROJECT, id: currentProjectId }); showNotice("Post reset. Tap Undo to restore."); }}><RotateCcw size={16} />Reset</button></div>
       <div className="workspace">
-        <div className={`editor-pane ${mobileView === "preview" ? "mobile-hidden" : ""}`}><EditorSidebar project={project} onProjectChange={updateProject} /></div>
-        <section className={`preview-pane ${mobileView === "editor" ? "mobile-hidden" : ""}`} aria-label="Live post preview">
-          <div className="preview-toolbar"><div className="preview-heading"><span className="preview-icon"><Eye size={15} /></span><div><strong>Live preview</strong><span>Your post, exactly as it’ll export</span></div><span className="preview-live-chip"><i /> LIVE</span></div><div className="preview-tools"><div className="zoom-controls"><button type="button" aria-label="Zoom out" title="Zoom out" disabled={previewZoom <= 50} onClick={() => setPreviewZoom((value) => Math.max(50, value - 10))}><Minus size={14} /></button><span>{previewZoom}%</span><button type="button" aria-label="Zoom in" title="Zoom in" disabled={previewZoom >= 110} onClick={() => setPreviewZoom((value) => Math.min(110, value + 10))}><span className="plus-glyph">+</span></button></div><button type="button" className="preview-export-link" onClick={openExport}><Download size={14} /> Export artwork</button></div></div>
-          <div className="preview-canvas-scroll"><div className="preview-canvas-surface"><div className="artwork-scale" style={{ "--artwork-width": `${project.appearance.postWidth + 80}px`, transform: `scale(${previewZoom / 100})` } as CSSProperties}><div className="artwork-measure" ref={artworkRef}><TweetArtwork project={project} /></div></div></div></div>
+        <div className={`editor-pane ${mobileView === "preview" ? "mobile-hidden" : ""}`} inert={isPhone && mobileView === "preview"}><EditorSidebar project={project} onProjectChange={updateProject} /></div>
+        <section className={`preview-pane ${mobileView === "editor" ? "mobile-hidden" : ""}`} aria-label="Live post preview" inert={isPhone && mobileView === "editor"}>
+          <div className="preview-toolbar"><div className="preview-heading"><span className="preview-icon"><Eye size={15} /></span><div><strong>Live preview</strong><span>Your post, exactly as it’ll export</span></div><span className="preview-live-chip"><i /> LIVE</span></div><div className="preview-tools"><div className="zoom-controls"><button type="button" aria-label="Zoom out" title="Zoom out" disabled={previewZoom <= 50} onClick={() => setPreviewZoom((value) => Math.max(50, value - 10))}><Minus size={14} /></button><span>{previewZoom}%</span><button type="button" aria-label="Zoom in" title="Zoom in" disabled={previewZoom >= 150} onClick={() => setPreviewZoom((value) => Math.min(150, value + 10))}><span className="plus-glyph">+</span></button></div><button type="button" className="preview-export-link" onClick={openExport}><Download size={14} /> Export artwork</button></div></div>
+          <div className="preview-canvas-scroll" ref={canvasRef}><div className="artwork-frame" style={{ width: artworkWidth * previewScale, height: artworkHeight * previewScale }}><div className="artwork-measure" ref={artworkRef} style={{ width: artworkWidth, transform: `scale(${previewScale})` }}><TweetArtwork project={project} /></div></div></div>
           <div className="preview-foot"><span><i /> Updates as you edit</span><span className="shortcut-hint"><Command size={12} /> Ctrl + E to export</span><button type="button" className="duplicate-shortcut" onClick={duplicateCurrent}><Copy size={13} /> Duplicate project</button></div>
         </section>
       </div>

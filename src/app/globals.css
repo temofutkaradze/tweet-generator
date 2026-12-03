@@ -179,10 +179,7 @@ input[type="range"] { width: 100%; height: 4px; margin: 3px 0; border-radius: 10
 .plus-glyph { font-size: 18px; line-height: 1; }
 .preview-export-link { display: inline-flex; align-items: center; gap: 6px; padding: 7px 1px; border: 0; background: transparent; color: #5480ae; cursor: pointer; font-size: 10px; font-weight: 650; }
 .preview-export-link:hover { color: #1f67bb; }
-.preview-canvas-scroll { display: flex; flex: 1; min-height: 0; align-items: center; justify-content: center; overflow: auto; padding: 32px 30px; scrollbar-color: #d5dbe1 transparent; scrollbar-width: thin; }
-.preview-canvas-surface { display: flex; width: 100%; min-height: 100%; align-items: center; justify-content: center; padding: 10px; }
-.artwork-scale { width: min(100%, var(--artwork-width, 720px)); max-width: 100%; transform-origin: center center; transition: transform .18s ease; }
-.artwork-measure { display: block; width: 100%; max-width: calc(100vw - 370px); margin: auto; }
+.preview-canvas-scroll { display: flex; flex: 1; min-height: 0; overflow: auto; padding: 32px 30px; scrollbar-color: #d5dbe1 transparent; scrollbar-width: thin; }
 .tweet-artboard { position: relative; display: flex; width: min(var(--artboard-width), 100%); min-height: 280px; align-items: center; justify-content: center; overflow: hidden; padding: 36px 40px; background: #edf1f4; color-scheme: light; isolation: isolate; }
 .artboard-background { position: absolute; z-index: -1; inset: 0; opacity: var(--stage-opacity, 1); background-position: center; background-size: cover; }
 .tweet-stack { display: flex; width: 100%; max-width: 100%; flex-direction: column; gap: 0; }
@@ -200,7 +197,7 @@ input[type="range"] { width: 100%; height: 4px; margin: 3px 0; border-radius: 10
 .tweet-copy { margin-top: var(--card-gap, 12px); color: var(--card-text); font-size: var(--font-size, 17px); font-weight: var(--font-weight, 400); line-height: var(--line-height, 1.42); letter-spacing: var(--letter-spacing, 0); overflow-wrap: anywhere; white-space: pre-wrap; }
 .reply-context { margin: 0 0 13px 58px; color: var(--card-muted); font-family: Arial, sans-serif; font-size: 12px; }
 .reply-context span { color: var(--card-accent); }
-.media-grid { display: grid; grid-template-columns: 1fr; gap: 2px; height: var(--media-height, 320px); max-height: 62vh; margin-top: 15px; overflow: hidden; border-radius: var(--media-radius, 16px); background: #e9edf0; }
+.media-grid { display: grid; grid-template-columns: 1fr; gap: 2px; height: var(--media-height, 320px); margin-top: 15px; overflow: hidden; border-radius: var(--media-radius, 16px); background: #e9edf0; }
 .media-grid-2 { grid-template-columns: 1fr 1fr; }
 .media-grid-3 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
 .media-grid-3 .media-cell:first-child { grid-row: 1 / 3; }
@@ -359,8 +356,6 @@ input[type="range"] { width: 100%; height: 4px; margin: 3px 0; border-radius: 10
   .toolbar-button { padding: 0 8px; }
   .save-state { margin-right: 0; }
   .preview-canvas-scroll { padding: 24px 18px; }
-  .artwork-scale { width: min(100%, var(--artwork-width, 720px)); }
-  .artwork-measure { max-width: calc(100vw - 340px); }
 }
 @media (max-width: 980px) {
   .topbar-center-actions .toolbar-button span, .topbar-center-actions .reset-button span { display: none; }
@@ -372,8 +367,6 @@ input[type="range"] { width: 100%; height: 4px; margin: 3px 0; border-radius: 10
   .save-state { display: none; }
   .preview-toolbar { padding: 0 16px; }
   .preview-export-link { display: none; }
-  .artwork-scale { width: min(100%, var(--artwork-width, 720px)); }
-  .artwork-measure { max-width: calc(100vw - 315px); }
   .template-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
@@ -391,7 +384,7 @@ input[type="range"] { width: 100%; height: 4px; margin: 3px 0; border-radius: 10
   .export-button span { display: none; }
   .workspace { display: block; position: relative; min-height: 0; }
   .editor-pane, .preview-pane { position: absolute; inset: 0; }
-  .editor-pane.mobile-hidden, .preview-pane.mobile-hidden { display: none; }
+  .editor-pane.mobile-hidden, .preview-pane.mobile-hidden { opacity: 0; pointer-events: none; z-index: -1; }
   .sidebar-heading { padding-top: 14px; }
   .editor-sidebar { height: 100%; }
   .preview-toolbar { min-height: 56px; padding: 0 14px; }
@@ -399,16 +392,7 @@ input[type="range"] { width: 100%; height: 4px; margin: 3px 0; border-radius: 10
   .preview-heading > div span { display: none; }
   .preview-live-chip { margin-left: 1px; padding: 4px 6px; }
   .preview-tools { gap: 0; }
-  .preview-canvas-scroll { align-items: flex-start; padding: 24px 14px; }
-  .preview-canvas-surface { min-height: 100%; align-items: flex-start; padding: 0; }
-  .artwork-scale { width: min(100%, var(--artwork-width, 720px)); }
-  .artwork-measure { max-width: calc(100vw - 48px); }
-  .tweet-artboard { min-height: 240px; padding: 24px 20px; }
-  .tweet-card { padding: max(16px, calc(var(--card-padding, 24px) * .78)); }
-  .author-name { max-width: 155px; font-size: 12px; }
-  .author-handle { font-size: 11px; }
-  .tweet-copy { font-size: min(var(--font-size, 17px), 16px); }
-  .media-grid { height: min(var(--media-height, 320px), 55vw); }
+  .preview-canvas-scroll { padding: 16px 12px; }
   .preview-foot { min-height: 34px; padding: 0 14px; }
   .mobile-view-switch { z-index: 12; display: grid; flex: none; grid-template-columns: 1fr 1fr; height: 56px; padding: 5px 10px calc(5px + env(safe-area-inset-bottom)); border-top: 1px solid #e5e9ed; background: #fff; box-shadow: 0 -4px 18px #2637470a; }
   .mobile-view-switch button { display: flex; align-items: center; justify-content: center; gap: 7px; border: 0; border-radius: 8px; background: transparent; color: #87929c; cursor: pointer; font-size: 10px; font-weight: 650; }
@@ -609,3 +593,53 @@ input[type="range"] { width: 100%; height: 4px; margin: 3px 0; border-radius: 10
 :root[data-ui-theme="dark"] .preview-canvas-scroll { scrollbar-color: #394956 transparent; }
 
 /* The tweet card colors come only from the editable artwork appearance. Keep the app theme outside the export tree. */
+
+.artwork-frame { position: relative; flex: none; margin: auto; }
+.artwork-measure { position: absolute; top: 0; left: 0; transform-origin: top left; }
+.mobile-actions { display: none; }
+
+@media (max-width: 760px) {
+  .app-shell { min-height: 0; }
+  .mobile-actions { display: grid; flex: none; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--line); background: var(--panel, #fff); }
+  .mobile-actions button { display: flex; min-height: 44px; align-items: center; justify-content: center; gap: 6px; border: 0; background: transparent; color: inherit; font-size: 13px; }
+  .mobile-actions button:disabled { opacity: .35; }
+  .toast-notice { bottom: calc(68px + env(safe-area-inset-bottom)); }
+  .sidebar-heading, .sidebar-footnote, .preview-foot .shortcut-hint { display: none; }
+  .mobile-view-switch { height: calc(62px + env(safe-area-inset-bottom)); }
+  .mobile-view-switch button { font-size: 13px; }
+
+  /* 44px touch targets */
+  .theme-toggle, .toolbar-button.library-trigger, .toolbar-button.projects-trigger, .export-button,
+  .dialog-heading .icon-button { width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
+  .icon-button.subtle, .media-controls-top .icon-button.subtle, .poll-input-row .icon-button,
+  .template-actions .icon-button.subtle, .project-actions .icon-button.subtle { width: 40px; height: 40px; }
+  .zoom-controls button { min-width: 40px; min-height: 40px; }
+  .toggle-row, .metric-editor-label, .text-button { min-height: 44px; }
+  .metric-editor-label input { width: 22px; height: 22px; }
+  .toggle-row { gap: 14px; font-size: 14px; }
+  .align-control button { min-height: 44px; }
+  .color-input-wrap input[type="color"], .inline-color { width: 44px; height: 44px; }
+  input[type="range"] { height: 32px; }
+  .dialog-actions .primary-button, .dialog-actions .secondary-button,
+  .outline-button, .open-project-button, .template-apply { min-height: 44px; font-size: 13px; }
+
+  /* 16px stops iOS Safari from zooming in when a field is focused */
+  .text-input, .select-input, .text-area, .color-input-wrap .text-input, .mini-select, .export-form-grid .select-input { min-height: 44px; font-size: 16px; }
+
+  /* readable text */
+  .section-name { font-size: 15px; }
+  .section-name > span, .field-label, .range-label, .range-label strong, .metric-editor-label,
+  .avatar-upload-copy > span, .avatar-upload-copy strong, .subsection-heading, .field-hint,
+  .media-option-grid label, .media-zoom, .media-controls-top strong, .thread-input-top, .inline-error { font-size: 13px; }
+  .editor-section > summary { min-height: 60px; }
+
+  .media-editor-card { flex-direction: column; }
+  .media-thumb { width: 100%; height: 120px; }
+  .media-option-grid { grid-template-columns: 1fr; }
+  .dialog-actions { flex-wrap: wrap; }
+  .dialog-actions > button { flex: 1 1 120px; justify-content: center; }
+}
+@media (max-width: 420px) {
+  .export-form-grid, .field-grid { grid-template-columns: 1fr; }
+  .brand-copy { display: none; }
+}

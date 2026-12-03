@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type RefObject } from "react";
-import { Check, Clipboard, Download, LoaderCircle, X } from "lucide-react";
+import { Check, Clipboard, Download, LoaderCircle, Share2, X } from "lucide-react";
 import { toCanvas } from "html-to-image";
 import type { TweetProject } from "@/lib/model";
 
@@ -73,7 +73,7 @@ export default function ExportDialog({ targetRef, project, onClose }: { targetRe
   const [originalSize, setOriginalSize] = useState({ width: project.appearance.postWidth + 80, height: project.appearance.imageHeight + 240 });
 
   useEffect(() => {
-    const target = targetRef.current;
+    const target = targetRef.current?.firstElementChild as HTMLElement | null | undefined;
     if (!target) return;
     const measure = () => {
       if (target.offsetWidth && target.offsetHeight) setOriginalSize({ width: target.offsetWidth, height: target.offsetHeight });
@@ -84,10 +84,13 @@ export default function ExportDialog({ targetRef, project, onClose }: { targetRe
     return () => observer.disconnect();
   }, [targetRef]);
 
+  const canShare = typeof navigator !== "undefined" && typeof navigator.canShare === "function"
+    && navigator.canShare({ files: [new File([""], "post.png", { type: "image/png" })] });
+
   const dimensions = useMemo(() => getDimensions(aspect, scale, customWidth, customHeight, originalSize.width, originalSize.height), [aspect, scale, customWidth, customHeight, originalSize]);
 
-  const renderExport = async (copy = false) => {
-    const target = targetRef.current;
+  const renderExport = async (copy = false, share = false) => {
+    const target = targetRef.current?.firstElementChild as HTMLElement | null | undefined;
     if (!target) { setError("The post preview is not ready yet."); return; }
     setBusy(true);
     setError("");
@@ -109,7 +112,7 @@ export default function ExportDialog({ targetRef, project, onClose }: { targetRe
       context.imageSmoothingQuality = "high";
       context.drawImage(sourceCanvas, (canvas.width - drawWidth) / 2, (canvas.height - drawHeight) / 2, drawWidth, drawHeight);
 
-      const mimeType = format === "jpg" ? "image/jpeg" : `image/${format}`;
+      const mimeType = copy ? "image/png" : format === "jpg" ? "image/jpeg" : `image/${format}`;
       const blob = await canvasBlob(canvas, mimeType, quality / 100);
       if (copy) {
         if (!navigator.clipboard || typeof ClipboardItem === "undefined") throw new Error("Image clipboard access is not supported in this browser.");
@@ -118,10 +121,16 @@ export default function ExportDialog({ targetRef, project, onClose }: { targetRe
         window.setTimeout(() => setCopied(false), 1800);
         return;
       }
+      const fileName = `${project.title.trim().replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(/^-|-$/g, "") || "post"}.${format}`;
+      if (share) {
+        try { await navigator.share({ files: [new File([blob], fileName, { type: mimeType })] }); }
+        catch (shareError) { if (!(shareError instanceof DOMException && shareError.name === "AbortError")) throw shareError; }
+        return;
+      }
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `${project.title.trim().replace(/[^\w-]+/g, "-").replace(/^-|-$/g, "") || "post"}.${format}`;
+      link.download = fileName;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -146,7 +155,7 @@ export default function ExportDialog({ targetRef, project, onClose }: { targetRe
         <div className="quality-row"><label htmlFor="export-quality">Image quality <strong>{quality}%</strong></label><input id="export-quality" type="range" min={60} max={100} value={quality} disabled={format === "png"} onChange={(event) => setQuality(Number(event.target.value))} /><span>{format === "png" ? "PNG uses lossless compression" : "Higher quality creates a larger file"}</span></div>
         <div className="export-size-line"><span>Output size</span><strong>{Math.round(dimensions.width).toLocaleString()} × {Math.round(dimensions.height).toLocaleString()} px</strong></div>
         {error && <div className="inline-error" role="alert">{error}</div>}
-        <div className="dialog-actions"><button className="secondary-button" type="button" onClick={() => void renderExport(true)} disabled={busy}>{copied ? <Check size={16} /> : <Clipboard size={16} />}{copied ? "Copied" : "Copy image"}</button><button className="primary-button" type="button" onClick={() => void renderExport()} disabled={busy}>{busy ? <LoaderCircle className="spin-icon" size={16} /> : <Download size={16} />}{busy ? "Rendering image…" : "Download image"}</button></div>
+        <div className="dialog-actions">{canShare && <button className="secondary-button" type="button" onClick={() => void renderExport(false, true)} disabled={busy}><Share2 size={16} />Share</button>}<button className="secondary-button" type="button" onClick={() => void renderExport(true)} disabled={busy}>{copied ? <Check size={16} /> : <Clipboard size={16} />}{copied ? "Copied" : "Copy image"}</button><button className="primary-button" type="button" onClick={() => void renderExport()} disabled={busy}>{busy ? <LoaderCircle className="spin-icon" size={16} /> : <Download size={16} />}{busy ? "Rendering image…" : "Download image"}</button></div>
       </section>
     </div>
   );
