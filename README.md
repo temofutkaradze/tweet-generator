@@ -1,36 +1,60 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Postcraft
 
-## Getting Started
+Postcraft is a browser-based studio for composing and exporting polished X-style post artwork. Edit the author, post text, media, post type, engagement counts, metadata, typography, colors, and layout while the preview updates live.
 
-First, run the development server:
+## Features
+
+- Standard posts, replies, quote posts, threads, and poll results
+- Profile photo and multi-image uploads with replace, remove, reorder, crop position, fit, and zoom controls
+- Editable engagement counts and visibility, dates, times, locations, and source labels
+- Website light/dark themes that follow the system preference on first visit and persist independently from post artwork
+- X light/dark looks, saved visual templates, and detailed color, type, spacing, border, and canvas controls
+- Browser-local project and template storage with autosave, undo/redo, JSON import/export, and project duplication
+- PNG, JPG, and WebP image downloads with quality, scale, aspect-ratio, and custom dimension settings
+- Image clipboard copy where the browser supports it
+- Responsive editor and preview layouts
+
+No account, API key, paid service, or external database is required. Project data and uploaded images stay in browser storage unless you export them.
+
+## Requirements
+
+- Node.js 20.9 or newer
+- npm
+
+## Install and run locally
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Checks and production build
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run typecheck
+npm run lint
+npm run build
+npm run start
+```
 
-## Learn More
+The production server runs on port 3000 by default.
 
-To learn more about Next.js, take a look at the following resources:
+## Keyboard shortcuts
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Shortcut | Action |
+| --- | --- |
+| `Ctrl/⌘ + Z` | Undo (native text-field undo is preserved) |
+| `Ctrl/⌘ + Shift + Z` | Redo |
+| `Ctrl/⌘ + S` | Save the current project |
+| `Ctrl/⌘ + E` | Open image export |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Deploy to Vercel
 
-## Deploy on Vercel
+1. Push the project to a GitHub repository.
+2. Import that repository into Vercel.
+3. Keep the detected Next.js framework and default build settings.
+4. Deploy. No environment variables are needed.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The app has no server-side data dependency. Each browser keeps its own projects and templates in IndexedDB, with a small localStorage fallback when IndexedDB is unavailable.

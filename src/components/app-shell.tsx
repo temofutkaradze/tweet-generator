@@ -1,0 +1,293 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { ArrowDownToLine, Check, ChevronDown, Command, Copy, Download, Eye, FilePlus2, Layers3, Minus, Moon, RotateCcw, Redo2, Save, Sun, Undo2, X } from "lucide-react";
+import EditorSidebar from "@/components/editor-sidebar";
+import ExportDialog from "@/components/export-dialog";
+import LibraryDialog, { type LibraryTab } from "@/components/library-dialog";
+import TweetArtwork from "@/components/tweet-artwork";
+import { BUILT_IN_TEMPLATES, createId, DEFAULT_PROJECT, type ProjectTemplate, type SavedProject, type TweetProject } from "@/lib/model";
+import { loadWorkspace, saveWorkspace, type WorkspaceData } from "@/lib/storage";
+import { toggleUiTheme, useUiTheme } from "@/lib/theme";
+
+type MobileView = "editor" | "preview";
+
+function normalizeImportedProject(imported: TweetProject): TweetProject {
+  const appearance = { ...DEFAULT_PROJECT.appearance, ...imported.appearance };
+  const clamp = (value: number, min: number, max: number, fallback: number) => Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
+  return {
+    ...DEFAULT_PROJECT,
+    ...imported,
+    id: createId("project-import"),
+    title: typeof imported.title === "string" ? imported.title.slice(0, 120) : DEFAULT_PROJECT.title,
+    postType: ["post", "reply", "quote", "thread", "poll"].includes(imported.postType) ? imported.postType : DEFAULT_PROJECT.postType,
+    profile: { ...DEFAULT_PROJECT.profile, ...imported.profile },
+    content: {
+      ...DEFAULT_PROJECT.content,
+      ...imported.content,
+      align: ["left", "center", "right"].includes(imported.content.align) ? imported.content.align : DEFAULT_PROJECT.content.align,
+    },
+    media: Array.isArray(imported.media) ? imported.media.filter((item) => item && typeof item.id === "string" && typeof item.src === "string").slice(0, 4) : DEFAULT_PROJECT.media,
+    engagement: {
+      ...DEFAULT_PROJECT.engagement,
+      ...imported.engagement,
+      visible: { ...DEFAULT_PROJECT.engagement.visible, ...imported.engagement?.visible },
+    },
+    metadata: { ...DEFAULT_PROJECT.metadata, ...imported.metadata },
+    replyContext: typeof imported.replyContext === "string" ? imported.replyContext : DEFAULT_PROJECT.replyContext,
+    quote: { ...DEFAULT_PROJECT.quote, ...imported.quote },
+    threadPosts: Array.isArray(imported.threadPosts) ? imported.threadPosts.filter((item) => typeof item === "string").slice(0, 20) : DEFAULT_PROJECT.threadPosts,
+    poll: {
+      ...DEFAULT_PROJECT.poll,
+      ...imported.poll,
+      options: Array.isArray(imported.poll?.options) ? imported.poll.options.filter((item) => item && typeof item.text === "string").slice(0, 4) : DEFAULT_PROJECT.poll.options,
+    },
+    appearance: {
+      ...appearance,
+      postWidth: clamp(appearance.postWidth, 420, 760, DEFAULT_PROJECT.appearance.postWidth),
+      padding: clamp(appearance.padding, 16, 40, DEFAULT_PROJECT.appearance.padding),
+      avatarSize: clamp(appearance.avatarSize, 36, 64, DEFAULT_PROJECT.appearance.avatarSize),
+      imageHeight: clamp(appearance.imageHeight, 180, 440, DEFAULT_PROJECT.appearance.imageHeight),
+      stageOpacity: clamp(appearance.stageOpacity, 10, 100, DEFAULT_PROJECT.appearance.stageOpacity),
+    },
+  };
+}
+
+export default function AppShell() {
+  const uiTheme = useUiTheme();
+  const [project, setProject] = useState<TweetProject>(DEFAULT_PROJECT);
+  const [currentProjectId, setCurrentProjectId] = useState(DEFAULT_PROJECT.id);
+  const [projects, setProjects] = useState<SavedProject[]>([]);
+  const [templates, setTemplates] = useState<ProjectTemplate[]>(BUILT_IN_TEMPLATES);
+  const [loaded, setLoaded] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [exportOpen, setExportOpen] = useState(false);
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [libraryTab, setLibraryTab] = useState<LibraryTab>("templates");
+  const [previewZoom, setPreviewZoom] = useState(90);
+  const [mobileView, setMobileView] = useState<MobileView>("editor");
+  const [history, setHistory] = useState<TweetProject[]>([DEFAULT_PROJECT]);
+  const [historyIndex, setHistoryIndex] = useState(0);
+  const artworkRef = useRef<HTMLDivElement>(null);
+  const saveTimer = useRef<number | undefined>(undefined);
+  const historyTimer = useRef<number | undefined>(undefined);
+  const noticeTimer = useRef<number | undefined>(undefined);
+
+  const showNotice = useCallback((message: string) => {
+    setNotice(message);
+    if (noticeTimer.current) window.clearTimeout(noticeTimer.current);
+    noticeTimer.current = window.setTimeout(() => setNotice(""), 3500);
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    void loadWorkspace().then((workspace) => {
+      if (!mounted) return;
+      const current = workspace.currentProject ?? DEFAULT_PROJECT;
+      setProject(current);
+      setCurrentProjectId(workspace.currentProjectId || current.id || DEFAULT_PROJECT.id);
+      setProjects(workspace.projects ?? []);
+      setTemplates(workspace.templates?.length ? workspace.templates : BUILT_IN_TEMPLATES);
+      setHistory([current]);
+      setHistoryIndex(0);
+      setLoaded(true);
+    }).catch(() => {
+      if (!mounted) return;
+      setLoaded(true);
+    });
+    return () => { mounted = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!loaded) return;
+    if (historyTimer.current) window.clearTimeout(historyTimer.current);
+    historyTimer.current = window.setTimeout(() => {
+      const current = history[historyIndex];
+      if (current && JSON.stringify(current) === JSON.stringify(project)) return;
+      const next = history.slice(0, historyIndex + 1);
+      next.push(project);
+      if (next.length > 60) next.shift();
+      setHistory(next);
+      setHistoryIndex(next.length - 1);
+    }, 420);
+    return () => { if (historyTimer.current) window.clearTimeout(historyTimer.current); };
+  }, [project, loaded, historyIndex, history]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    if (saveTimer.current) window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => {
+      setSaving(true);
+      const savedProjects = projects.map((item) => item.id === currentProjectId
+        ? { ...item, title: project.title, updatedAt: new Date().toISOString(), project }
+        : item);
+      const workspace: WorkspaceData = { projects: savedProjects, templates, currentProjectId, currentProject: project };
+      void saveWorkspace(workspace).then(({ durable }) => {
+        setSaving(false);
+        if (!durable) showNotice("Saved in browser fallback storage. Large images may need more space.");
+      }).catch((error: unknown) => {
+        setSaving(false);
+        showNotice(error instanceof Error ? error.message : "The project could not be saved in this browser.");
+      });
+    }, 650);
+    return () => { if (saveTimer.current) window.clearTimeout(saveTimer.current); };
+  }, [project, projects, templates, currentProjectId, loaded, showNotice]);
+
+  const undo = useCallback(() => {
+    if (historyIndex <= 0) return;
+    setHistoryIndex((index) => Math.max(0, index - 1));
+    setProject(history[historyIndex - 1]);
+  }, [history, historyIndex]);
+
+  const redo = useCallback(() => {
+    if (historyIndex >= history.length - 1) return;
+    setHistoryIndex((index) => Math.min(history.length - 1, index + 1));
+    setProject(history[historyIndex + 1]);
+  }, [history, historyIndex]);
+
+  const saveNow = useCallback(async () => {
+    if (!loaded) return;
+    if (saveTimer.current) window.clearTimeout(saveTimer.current);
+    setSaving(true);
+    try {
+      const { durable } = await saveWorkspace({ projects, templates, currentProjectId, currentProject: project });
+      setSaving(false);
+      showNotice(durable ? "Project saved" : "Saved in browser fallback storage");
+    } catch (error) {
+      setSaving(false);
+      showNotice(error instanceof Error ? error.message : "Could not save this project.");
+    }
+  }, [loaded, projects, templates, currentProjectId, project, showNotice]);
+
+  const openExport = useCallback(() => setExportOpen(true), []);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey)) return;
+      const target = event.target;
+      const editingText = target instanceof HTMLElement && (target.matches("input:not([type=range]):not([type=checkbox]):not([type=color]), textarea, select") || target.isContentEditable);
+      const key = event.key.toLowerCase();
+      if (key === "s") {
+        event.preventDefault();
+        void saveNow();
+      } else if (key === "e") {
+        if (editingText) return;
+        event.preventDefault();
+        openExport();
+      } else if (key === "z" && !editingText) {
+        event.preventDefault();
+        if (event.shiftKey) redo(); else undo();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [saveNow, openExport, undo, redo]);
+
+  const updateProject = useCallback((update: (current: TweetProject) => TweetProject) => setProject(update), []);
+  const canUndo = historyIndex > 0;
+  const canRedo = historyIndex < history.length - 1;
+  const sortedProjects = useMemo(() => projects.map((item) => item.id === currentProjectId
+    ? { ...item, title: project.title, updatedAt: new Date().toISOString(), project }
+    : item).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), [projects, currentProjectId, project]);
+
+  const openLibrary = (tab: LibraryTab) => {
+    setLibraryTab(tab);
+    setLibraryOpen(true);
+  };
+
+  const applyTemplate = (template: ProjectTemplate) => {
+    setProject((current) => ({ ...current, appearance: { ...template.appearance } }));
+    setLibraryOpen(false);
+    showNotice(`${template.name} applied`);
+  };
+
+  const saveTemplate = (name: string) => {
+    const template: ProjectTemplate = { id: createId("template"), name, description: "Saved from your current appearance.", appearance: { ...project.appearance } };
+    setTemplates((items) => [...items.filter((item) => item.id !== template.id), template]);
+    showNotice("Template saved");
+  };
+
+  const renameTemplate = (id: string, name: string) => setTemplates((items) => items.map((item) => item.id === id ? { ...item, name } : item));
+  const duplicateTemplate = (template: ProjectTemplate, name: string) => setTemplates((items) => [...items, { ...template, id: createId("template"), name, builtIn: false }]);
+  const deleteTemplate = (id: string) => setTemplates((items) => items.filter((item) => item.id !== id));
+  const resetTemplates = () => setTemplates(BUILT_IN_TEMPLATES);
+
+  const saveProjectAs = (name: string) => {
+    const id = createId("project");
+    const copy = { ...project, id, title: name || "Untitled project" };
+    const saved: SavedProject = { id, title: copy.title, updatedAt: new Date().toISOString(), project: copy };
+    setProjects((items) => [...items, saved]);
+    setCurrentProjectId(id);
+    setProject(copy);
+    showNotice("Project copy saved");
+  };
+
+  const openProject = (saved: SavedProject) => {
+    setCurrentProjectId(saved.id);
+    setProject(saved.project);
+    setHistory([saved.project]);
+    setHistoryIndex(0);
+    setLibraryOpen(false);
+    showNotice(`Opened ${saved.title}`);
+  };
+
+  const renameProject = (id: string, title: string) => {
+    setProjects((items) => items.map((item) => item.id === id ? { ...item, title, project: { ...item.project, title } } : item));
+    if (id === currentProjectId) setProject((current) => ({ ...current, title }));
+  };
+
+  const duplicateProject = (saved: SavedProject, title: string) => {
+    const id = createId("project");
+    const copy = { ...saved.project, id, title };
+    setProjects((items) => [...items, { id, title, updatedAt: new Date().toISOString(), project: copy }]);
+    showNotice("Project duplicated");
+  };
+
+  const deleteProject = (id: string) => {
+    setProjects((items) => items.filter((item) => item.id !== id));
+    if (id === currentProjectId) {
+      setCurrentProjectId(DEFAULT_PROJECT.id);
+      setProject(DEFAULT_PROJECT);
+      setHistory([DEFAULT_PROJECT]);
+      setHistoryIndex(0);
+    }
+  };
+
+  const importProject = (imported: TweetProject) => {
+    const normalized = normalizeImportedProject(imported);
+    const { id } = normalized;
+    setProject(normalized);
+    setCurrentProjectId(id);
+    setHistory([normalized]);
+    setHistoryIndex(0);
+    showNotice("Project imported");
+  };
+
+  const duplicateCurrent = () => saveProjectAs(`${project.title || "Untitled project"} copy`);
+  const toggleTheme = () => toggleUiTheme(uiTheme);
+
+  return (
+    <main className="app-shell">
+      <header className="topbar">
+        <div className="brand-block"><div className="brand-mark" aria-hidden="true"><span>p</span><i /></div><div className="brand-copy"><strong>postcraft</strong><span>Post studio</span></div></div>
+        <div className="topbar-divider" />
+        <div className="project-name-block"><span className="project-label">CURRENT PROJECT</span><button className="project-name-button" type="button" onClick={() => openLibrary("projects")} title="Manage projects"><span>{project.title || "Untitled post"}</span><ChevronDown size={14} /></button></div>
+        <div className="topbar-center-actions"><button className="toolbar-button" type="button" onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)"><Undo2 size={16} /><span>Undo</span></button><button className="toolbar-button" type="button" onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)"><Redo2 size={16} /><span>Redo</span></button><span className="toolbar-rule" /><button className="toolbar-button reset-button" type="button" onClick={() => { setProject({ ...DEFAULT_PROJECT, id: currentProjectId }); showNotice("Post reset"); }} title="Reset to the starter post"><RotateCcw size={15} /><span>Reset</span></button></div>
+        <div className="topbar-actions"><span className={`save-state ${saving ? "is-saving" : ""}`}><i />{saving ? "Saving" : "Saved"}</span><button className="theme-toggle" type="button" aria-label={`Switch to ${uiTheme === "dark" ? "light" : "dark"} mode`} onClick={toggleTheme} title={`Switch to ${uiTheme === "dark" ? "light" : "dark"} mode`}>{uiTheme === "dark" ? <Sun size={15} /> : <Moon size={15} />}<span>{uiTheme === "dark" ? "Light mode" : "Dark mode"}</span></button><button className="toolbar-button library-trigger" type="button" aria-label="Open templates" onClick={() => openLibrary("templates")}><Layers3 size={16} /><span>Templates</span></button><button className="toolbar-button projects-trigger" type="button" aria-label="Manage projects" onClick={() => openLibrary("projects")}><Save size={16} /><span>Projects</span></button><button className="primary-button export-button" type="button" aria-label="Export post artwork" onClick={openExport}><ArrowDownToLine size={16} /><span>Export</span></button></div>
+      </header>
+      <div className="workspace">
+        <div className={`editor-pane ${mobileView === "preview" ? "mobile-hidden" : ""}`}><EditorSidebar project={project} onProjectChange={updateProject} /></div>
+        <section className={`preview-pane ${mobileView === "editor" ? "mobile-hidden" : ""}`} aria-label="Live post preview">
+          <div className="preview-toolbar"><div className="preview-heading"><span className="preview-icon"><Eye size={15} /></span><div><strong>Live preview</strong><span>Your post, exactly as it’ll export</span></div><span className="preview-live-chip"><i /> LIVE</span></div><div className="preview-tools"><div className="zoom-controls"><button type="button" aria-label="Zoom out" title="Zoom out" disabled={previewZoom <= 50} onClick={() => setPreviewZoom((value) => Math.max(50, value - 10))}><Minus size={14} /></button><span>{previewZoom}%</span><button type="button" aria-label="Zoom in" title="Zoom in" disabled={previewZoom >= 110} onClick={() => setPreviewZoom((value) => Math.min(110, value + 10))}><span className="plus-glyph">+</span></button></div><button type="button" className="preview-export-link" onClick={openExport}><Download size={14} /> Export artwork</button></div></div>
+          <div className="preview-canvas-scroll"><div className="preview-canvas-surface"><div className="artwork-scale" style={{ "--artwork-width": `${project.appearance.postWidth + 80}px`, transform: `scale(${previewZoom / 100})` } as CSSProperties}><div className="artwork-measure" ref={artworkRef}><TweetArtwork project={project} /></div></div></div></div>
+          <div className="preview-foot"><span><i /> Updates as you edit</span><span className="shortcut-hint"><Command size={12} /> Ctrl + E to export</span><button type="button" className="duplicate-shortcut" onClick={duplicateCurrent}><Copy size={13} /> Duplicate project</button></div>
+        </section>
+      </div>
+      <div className="mobile-view-switch"><button type="button" className={mobileView === "editor" ? "active" : ""} onClick={() => setMobileView("editor")}><FilePlus2 size={16} /> Edit post</button><button type="button" className={mobileView === "preview" ? "active" : ""} onClick={() => setMobileView("preview")}><Eye size={16} /> Preview</button></div>
+      {notice && <div className="toast-notice" role="status"><Check size={15} />{notice}<button aria-label="Dismiss message" onClick={() => setNotice("")}><X size={13} /></button></div>}
+      {exportOpen && <ExportDialog targetRef={artworkRef} project={project} onClose={() => setExportOpen(false)} />}
+      {libraryOpen && <LibraryDialog tab={libraryTab} onTabChange={setLibraryTab} project={project} projects={sortedProjects} templates={templates} currentProjectId={currentProjectId} onClose={() => setLibraryOpen(false)} onApplyTemplate={applyTemplate} onSaveTemplate={saveTemplate} onRenameTemplate={renameTemplate} onDuplicateTemplate={duplicateTemplate} onDeleteTemplate={deleteTemplate} onResetTemplates={resetTemplates} onOpenProject={openProject} onSaveProjectAs={saveProjectAs} onRenameProject={renameProject} onDuplicateProject={duplicateProject} onDeleteProject={deleteProject} onImportProject={importProject} />}
+    </main>
+  );
+}
