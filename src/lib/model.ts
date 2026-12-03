@@ -19,6 +19,7 @@ export interface TweetProject {
     name: string;
     handle: string;
     verified: boolean;
+    handleBelow: boolean;
     badgeColor: string;
     avatar: string;
   };
@@ -125,7 +126,7 @@ const lightAppearance: TweetProject["appearance"] = {
   imageHeight: 320,
   imageRadius: 16,
   borderWidth: 1,
-  radius: 18,
+  radius: 0,
   shadow: 14,
   stageType: "gradient",
   stageColor: "#f1f5f9",
@@ -143,6 +144,7 @@ export const DEFAULT_PROJECT: TweetProject = {
     name: "Alex Morgan",
     handle: "alexmorgan",
     verified: true,
+    handleBelow: true,
     badgeColor: "#1d9bf0",
     avatar: "",
   },
@@ -208,7 +210,7 @@ export const BUILT_IN_TEMPLATES: ProjectTemplate[] = [
     id: "minimal-post",
     name: "Minimal Post",
     description: "More breathing room, less chrome.",
-    appearance: appearanceWith({ background: "#fffefa", textColor: "#1e252b", secondaryColor: "#69747b", borderColor: "#eee9e1", radius: 22, padding: 30, shadow: 8, stageType: "solid", stageColor: "#f7f4ef" }),
+    appearance: appearanceWith({ background: "#fffefa", textColor: "#1e252b", secondaryColor: "#69747b", borderColor: "#eee9e1", radius: 0, padding: 30, shadow: 8, stageType: "solid", stageColor: "#f7f4ef" }),
     builtIn: true,
   },
   {
@@ -229,7 +231,7 @@ export const BUILT_IN_TEMPLATES: ProjectTemplate[] = [
     id: "premium-dark",
     name: "Premium Dark",
     description: "Deep charcoal with a subtle violet cast.",
-    appearance: appearanceWith({ theme: "custom-dark", background: "#17151f", textColor: "#f5f3fb", secondaryColor: "#aaa6b6", accentColor: "#a688fa", badgeColor: "#a688fa", borderColor: "#383443", radius: 22, shadow: 24, stageType: "gradient", stageGradient: "linear-gradient(140deg, #201c2b, #161924 55%, #22283a)" }),
+    appearance: appearanceWith({ theme: "custom-dark", background: "#17151f", textColor: "#f5f3fb", secondaryColor: "#aaa6b6", accentColor: "#a688fa", badgeColor: "#a688fa", borderColor: "#383443", radius: 0, shadow: 24, stageType: "gradient", stageGradient: "linear-gradient(140deg, #201c2b, #161924 55%, #22283a)" }),
     builtIn: true,
   },
   { id: "custom", name: "Custom", description: "Your current appearance settings.", appearance: appearanceWith({}), builtIn: true },

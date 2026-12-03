@@ -1,5 +1,5 @@
 /* eslint @next/next/no-img-element: off -- The post renderer keeps uploaded image bytes intact for export. */
-import { BarChart3, Bookmark, Heart, MessageCircle, MoreHorizontal, Repeat2, Share, BadgeCheck } from "lucide-react";
+import { BarChart3, Bookmark, Heart, MessageCircle, MoreHorizontal, Repeat2, Share } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { compactNumber, type MediaItem, type MetricKey, type TweetProject } from "@/lib/model";
 
@@ -22,8 +22,20 @@ function Avatar({ src, name, size }: { src?: string; name: string; size: number 
   );
 }
 
+// A solid scalloped seal with a white tick, drawn as plain shapes so it stays crisp in exports.
 function VerifiedBadge({ color }: { color: string }) {
-  return <BadgeCheck className="verified-badge" aria-label="Verified account" fill={color} color={color} strokeWidth={2.1} />;
+  return (
+    <svg className="verified-badge" viewBox="0 0 24 24" role="img" aria-label="Verified account">
+      <g fill={color}>
+        <circle cx="12" cy="12" r="8.5" />
+        {Array.from({ length: 8 }, (_, index) => {
+          const angle = (index * Math.PI) / 4;
+          return <circle key={index} cx={(12 + 7 * Math.cos(angle)).toFixed(2)} cy={(12 + 7 * Math.sin(angle)).toFixed(2)} r="3.8" />;
+        })}
+      </g>
+      <path d="M7.5 12.3l3 3 6-6.3" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
 }
 
 function MediaGrid({ media, appearance }: { media: MediaItem[]; appearance: TweetProject["appearance"] }) {
@@ -45,19 +57,20 @@ function MediaGrid({ media, appearance }: { media: MediaItem[]; appearance: Twee
   );
 }
 
-function AuthorLine({ name, handle, verified, badgeColor, time, avatar, avatarSize, compact = false }: {
-  name: string; handle: string; verified: boolean; badgeColor: string; time?: string; avatar?: string; avatarSize: number; compact?: boolean;
+function AuthorLine({ name, handle, verified, badgeColor, time, avatar, avatarSize, compact = false, handleBelow = true }: {
+  name: string; handle: string; verified: boolean; badgeColor: string; time?: string; avatar?: string; avatarSize: number; compact?: boolean; handleBelow?: boolean;
 }) {
   return (
     <div className="author-line">
       <Avatar src={avatar} name={name} size={compact ? 32 : avatarSize} />
-      <div className="author-copy">
+      <div className={`author-copy ${handleBelow ? "is-stacked" : ""}`}>
         <div className="author-name-row">
           <span className="author-name">{name || "Display name"}</span>
           {verified && <VerifiedBadge color={badgeColor} />}
-          <span className="author-handle">@{handle.replace(/^@/, "") || "username"}</span>
+          {!handleBelow && <span className="author-handle">@{handle.replace(/^@/, "") || "username"}</span>}
           {time && <><span className="post-dot">·</span><span className="author-handle">{time}</span></>}
         </div>
+        {handleBelow && <span className="author-handle">@{handle.replace(/^@/, "") || "username"}</span>}
       </div>
       <MoreHorizontal className="more-icon" aria-hidden="true" />
     </div>
@@ -139,7 +152,7 @@ function SinglePost({ project, threadText }: { project: TweetProject; threadText
       "--tweet-font": appearance.fontFamily === "serif" ? "Georgia, 'Times New Roman', serif" : appearance.fontFamily === "mono" ? "'SFMono-Regular', Consolas, monospace" : appearance.fontFamily === "georgia" ? "Georgia, serif" : "Arial, Helvetica, sans-serif",
     } as CSSProperties}>
       {postType === "reply" && !threadText && <div className="reply-context">Replying to <span>@{project.replyContext.replace(/^@/, "") || "username"}</span></div>}
-      <AuthorLine name={profile.name} handle={profile.handle} verified={profile.verified} badgeColor={appearance.badgeColor || profile.badgeColor} avatar={profile.avatar} avatarSize={appearance.avatarSize} />
+      <AuthorLine name={profile.name} handle={profile.handle} verified={profile.verified} badgeColor={appearance.badgeColor || profile.badgeColor} avatar={profile.avatar} avatarSize={appearance.avatarSize} handleBelow={profile.handleBelow} />
       {bodyText && <div className="tweet-copy" style={{ textAlign: content.align }}>{textWithLinks(bodyText, appearance.accentColor)}</div>}
       {postType === "quote" && !threadText && <QuotedPost project={project} />}
       {postType === "poll" && !threadText && <Poll project={project} />}

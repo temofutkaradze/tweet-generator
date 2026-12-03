@@ -190,7 +190,7 @@ input[type="range"] { width: 100%; height: 4px; margin: 3px 0; border-radius: 10
 .author-copy { display: flex; min-width: 0; flex: 1; align-items: center; overflow: hidden; }
 .author-name-row { display: flex; min-width: 0; align-items: center; gap: 4px; overflow: hidden; white-space: nowrap; }
 .author-name { overflow: hidden; color: var(--card-text); font-size: 14px; font-weight: 700; letter-spacing: -.2px; text-overflow: ellipsis; }
-.verified-badge { width: 15px; height: 15px; flex: none; color: white; stroke: white; }
+.verified-badge { width: 17px; height: 17px; flex: none; }
 .author-handle { overflow: hidden; color: var(--card-muted); font-size: 13px; font-weight: 400; text-overflow: ellipsis; }
 .post-dot { color: var(--card-muted); font-size: 13px; }
 .more-icon { width: 18px; height: 18px; flex: none; color: var(--card-muted); }
@@ -665,3 +665,6 @@ input[type="range"] { width: 100%; height: 4px; margin: 3px 0; border-radius: 10
   .brand-copy, .topbar-divider, .theme-toggle span, .library-trigger span, .projects-trigger span, .save-state { display: none; }
   .brand-block { min-width: 0; }
 }
+.author-copy.is-stacked { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; }
+.author-copy.is-stacked > * { max-width: 100%; }
+.author-copy.is-stacked .author-handle { white-space: nowrap; }

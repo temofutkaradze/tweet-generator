@@ -60,6 +60,12 @@ function subscribeToPhone(onChange: () => void) {
   return () => media.removeEventListener("change", onChange);
 }
 
+// Projects saved before the username layout option also had rounded cards; move them to the new look once.
+function upgradeProject(project: TweetProject): TweetProject {
+  if (typeof project.profile.handleBelow === "boolean") return project;
+  return { ...project, profile: { ...project.profile, handleBelow: true }, appearance: { ...project.appearance, radius: 0 } };
+}
+
 export default function AppShell() {
   const uiTheme = useUiTheme();
   const [project, setProject] = useState<TweetProject>(DEFAULT_PROJECT);
@@ -113,11 +119,13 @@ export default function AppShell() {
     let mounted = true;
     void loadWorkspace().then((workspace) => {
       if (!mounted) return;
-      const current = workspace.currentProject ?? DEFAULT_PROJECT;
+      const current = upgradeProject(workspace.currentProject ?? DEFAULT_PROJECT);
       setProject(current);
       setCurrentProjectId(workspace.currentProjectId || current.id || DEFAULT_PROJECT.id);
-      setProjects(workspace.projects ?? []);
-      setTemplates(workspace.templates?.length ? workspace.templates : BUILT_IN_TEMPLATES);
+      setProjects((workspace.projects ?? []).map((item) => ({ ...item, project: upgradeProject(item.project) })));
+      setTemplates(workspace.templates?.length
+        ? workspace.templates.map((item) => item.builtIn ? { ...item, appearance: { ...item.appearance, radius: 0 } } : item)
+        : BUILT_IN_TEMPLATES);
       setHistory([current]);
       setHistoryIndex(0);
       setLoaded(true);

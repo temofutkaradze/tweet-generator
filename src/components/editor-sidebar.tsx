@@ -126,6 +126,7 @@ export default function EditorSidebar({ project, onProjectChange }: { project: T
           </div>
           <Field label="Display name"><TextInput value={profile.name} maxLength={64} placeholder="Display name" onChange={(event) => updateProfile("name", event.target.value)} /></Field>
           <Field label="Username" hint="@"><TextInput value={profile.handle} maxLength={30} placeholder="yourname" onChange={(event) => updateProfile("handle", event.target.value.replace(/^@/, ""))} /></Field>
+          <Toggle label="Username under the name" checked={profile.handleBelow} onChange={(below) => updateProfile("handleBelow", below)} />
           <div className="setting-inline"><Toggle label="Verified badge" checked={profile.verified} onChange={(verified) => updateProfile("verified", verified)} /><input type="color" className="inline-color" value={profile.badgeColor} aria-label="Verification badge color" onChange={(event) => updateProfile("badgeColor", event.target.value)} /></div>
         </Section>
 
