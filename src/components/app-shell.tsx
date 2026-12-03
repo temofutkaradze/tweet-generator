@@ -6,6 +6,7 @@ import EditorSidebar from "@/components/editor-sidebar";
 import ExportDialog from "@/components/export-dialog";
 import LibraryDialog, { type LibraryTab } from "@/components/library-dialog";
 import TweetArtwork from "@/components/tweet-artwork";
+import { withBrand } from "@/lib/brand";
 import { BUILT_IN_TEMPLATES, createId, DEFAULT_PROJECT, type ProjectTemplate, type SavedProject, type TweetProject } from "@/lib/model";
 import { loadWorkspace, saveWorkspace, type WorkspaceData } from "@/lib/storage";
 import { toggleUiTheme, useUiTheme } from "@/lib/theme";
@@ -118,6 +119,10 @@ export default function AppShell() {
   }, []);
 
   useEffect(() => {
+    if (process.env.NODE_ENV === "production") void navigator.serviceWorker?.register("/sw.js").catch(() => {});
+  }, []);
+
+  useEffect(() => {
     let mounted = true;
     void loadWorkspace().then((workspace) => {
       if (!mounted) return;
@@ -224,6 +229,17 @@ export default function AppShell() {
   }, [saveNow, openExport, undo, redo]);
 
   const updateProject = useCallback((update: (current: TweetProject) => TweetProject) => setProject(update), []);
+  const moveMediaPosition = useCallback((id: string, position: string) => setProject((current) => ({ ...current, media: current.media.map((item) => item.id === id ? { ...item, position } : item) })), []);
+  const editText = () => {
+    setMobileView("editor");
+    window.setTimeout(() => {
+      const field = document.getElementById("post-text");
+      const section = field?.closest("details");
+      if (section) section.open = true;
+      field?.focus();
+      field?.scrollIntoView({ block: "center" });
+    }, 80);
+  };
   const canUndo = historyIndex > 0;
   const canRedo = historyIndex < history.length - 1;
   const sortedProjects = useMemo(() => projects.map((item) => item.id === currentProjectId
@@ -236,7 +252,7 @@ export default function AppShell() {
   };
 
   const applyTemplate = (template: ProjectTemplate) => {
-    setProject((current) => ({ ...current, appearance: { ...template.appearance, format: current.appearance.format, postWidth: current.appearance.postWidth } }));
+    setProject((current) => ({ ...current, appearance: { ...template.appearance, format: current.appearance.format, postWidth: current.appearance.postWidth, ratio: current.appearance.ratio, hideFooter: current.appearance.hideFooter, mediaNatural: current.appearance.mediaNatural, mediaLayout: current.appearance.mediaLayout, watermark: current.appearance.watermark, watermarkCorner: current.appearance.watermarkCorner } }));
     setLibraryOpen(false);
     showNotice(`${template.name} applied`);
   };
@@ -315,15 +331,15 @@ export default function AppShell() {
         <div className="brand-block"><div className="brand-mark" aria-hidden="true"><span>p</span><i /></div><div className="brand-copy"><strong>postcraft</strong><span>Post studio</span></div></div>
         <div className="topbar-divider" />
         <div className="project-name-block"><button className="project-name-button" type="button" onClick={() => openLibrary("projects")} title="Manage projects"><span>{project.title || "Untitled post"}</span><ChevronDown size={14} /></button></div>
-        <div className="topbar-center-actions"><button className="toolbar-button" type="button" onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)"><Undo2 size={16} /><span>Undo</span></button><button className="toolbar-button" type="button" onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)"><Redo2 size={16} /><span>Redo</span></button><span className="toolbar-rule" /><button className="toolbar-button reset-button" type="button" onClick={() => { setProject({ ...DEFAULT_PROJECT, id: currentProjectId }); showNotice("Post reset"); }} title="Reset to the starter post"><RotateCcw size={15} /><span>Reset</span></button></div>
+        <div className="topbar-center-actions"><button className="toolbar-button" type="button" onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)"><Undo2 size={16} /><span>Undo</span></button><button className="toolbar-button" type="button" onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)"><Redo2 size={16} /><span>Redo</span></button><span className="toolbar-rule" /><button className="toolbar-button reset-button" type="button" onClick={() => { setProject(withBrand({ ...DEFAULT_PROJECT, id: currentProjectId })); showNotice("Post reset"); }} title="Reset to the starter post"><RotateCcw size={15} /><span>Reset</span></button></div>
         <div className="topbar-actions"><span className={`save-state ${saving ? "is-saving" : ""}`}><i />{saving ? "Saving" : "Saved"}</span><button className="theme-toggle" type="button" aria-label={`Switch to ${uiTheme === "dark" ? "light" : "dark"} mode`} onClick={toggleTheme} title={`Switch to ${uiTheme === "dark" ? "light" : "dark"} mode`}>{uiTheme === "dark" ? <Sun size={15} /> : <Moon size={15} />}<span>{uiTheme === "dark" ? "Light mode" : "Dark mode"}</span></button><button className="toolbar-button library-trigger" type="button" aria-label="Open templates" onClick={() => openLibrary("templates")}><Layers3 size={16} /><span>Templates</span></button><button className="toolbar-button projects-trigger" type="button" aria-label="Manage projects" onClick={() => openLibrary("projects")}><Save size={16} /><span>Projects</span></button><button className="primary-button export-button" type="button" aria-label="Export post artwork" onClick={openExport}><ArrowDownToLine size={16} /><span>Export</span></button></div>
       </header>
-      <div className="mobile-actions"><button type="button" onClick={undo} disabled={!canUndo}><Undo2 size={16} />Undo</button><button type="button" onClick={redo} disabled={!canRedo}><Redo2 size={16} />Redo</button><button type="button" onClick={() => { setProject({ ...DEFAULT_PROJECT, id: currentProjectId }); showNotice("Post reset. Tap Undo to restore."); }}><RotateCcw size={16} />Reset</button></div>
+      <div className="mobile-actions"><button type="button" onClick={undo} disabled={!canUndo}><Undo2 size={16} />Undo</button><button type="button" onClick={redo} disabled={!canRedo}><Redo2 size={16} />Redo</button><button type="button" onClick={() => { setProject(withBrand({ ...DEFAULT_PROJECT, id: currentProjectId })); showNotice("Post reset. Tap Undo to restore."); }}><RotateCcw size={16} />Reset</button></div>
       <div className="workspace">
-        <div className={`editor-pane ${mobileView === "preview" ? "mobile-hidden" : ""}`} inert={isPhone && mobileView === "preview"}><EditorSidebar project={project} onProjectChange={updateProject} /></div>
+        <div className={`editor-pane ${mobileView === "preview" ? "mobile-hidden" : ""}`} inert={isPhone && mobileView === "preview"}>{isPhone && mobileView === "editor" && <button type="button" className="mini-preview" aria-label="Open full preview" onClick={() => setMobileView("preview")}><span className="mini-preview-art" inert style={{ width: artworkWidth, transform: `translateX(-50%) scale(${300 / artworkWidth})` }}><TweetArtwork project={project} /></span></button>}<EditorSidebar project={project} onProjectChange={updateProject} /></div>
         <section className={`preview-pane ${mobileView === "editor" ? "mobile-hidden" : ""}`} aria-label="Live post preview" inert={isPhone && mobileView === "editor"}>
           <div className="preview-toolbar"><div className="preview-heading"><span className="preview-icon"><Eye size={15} /></span><div><strong>Preview</strong></div></div><div className="preview-tools"><div className="zoom-controls"><button type="button" aria-label="Zoom out" title="Zoom out" disabled={previewZoom <= 50} onClick={() => setPreviewZoom((value) => Math.max(50, value - 10))}><Minus size={14} /></button><span>{previewZoom}%</span><button type="button" aria-label="Zoom in" title="Zoom in" disabled={previewZoom >= 150} onClick={() => setPreviewZoom((value) => Math.min(150, value + 10))}><span className="plus-glyph">+</span></button></div><button type="button" className="preview-export-link" onClick={openExport}><Download size={14} /> Export artwork</button></div></div>
-          <div className="preview-canvas-scroll" ref={canvasRef}><div className="artwork-frame" style={{ width: artworkWidth * previewScale, height: artworkHeight * previewScale }}><div className="artwork-measure" ref={artworkRef} style={{ width: artworkWidth, transform: `scale(${previewScale})` }}><TweetArtwork project={project} /></div></div></div>
+          <div className="preview-canvas-scroll" ref={canvasRef}><div className="artwork-frame" style={{ width: artworkWidth * previewScale, height: artworkHeight * previewScale }}><div className="artwork-measure" ref={artworkRef} style={{ width: artworkWidth, transform: `scale(${previewScale})` }}><TweetArtwork project={project} onMoveMedia={moveMediaPosition} onEditText={editText} /></div></div></div>
           <div className="preview-foot"><span className="shortcut-hint"><Command size={12} /> Ctrl + E to export</span><button type="button" className="duplicate-shortcut" onClick={duplicateCurrent}><Copy size={13} /> Duplicate project</button></div>
         </section>
       </div>

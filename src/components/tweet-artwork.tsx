@@ -1,6 +1,6 @@
 /* eslint @next/next/no-img-element: off -- The post renderer keeps uploaded image bytes intact for export. */
 import { BarChart3, Bookmark, Heart, MessageCircle, MoreHorizontal, Repeat2, Share } from "lucide-react";
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties, PointerEvent, ReactNode } from "react";
 import { compactNumber, type MediaItem, type MetricKey, type TweetProject } from "@/lib/model";
 
 function textWithLinks(text: string, accent: string): ReactNode[] {
@@ -38,19 +38,46 @@ function VerifiedBadge({ color }: { color: string }) {
   );
 }
 
-function MediaGrid({ media, appearance }: { media: MediaItem[]; appearance: TweetProject["appearance"] }) {
+type MoveMedia = (id: string, position: string) => void;
+
+function toPercent(position: string): [number, number] {
+  const named: Record<string, [number, number]> = { center: [50, 50], top: [50, 0], bottom: [50, 100], left: [0, 50], right: [100, 50] };
+  if (named[position]) return named[position];
+  const [x, y] = position.split(" ").map((part) => Number.parseFloat(part));
+  return [Number.isFinite(x) ? x : 50, Number.isFinite(y) ? y : 50];
+}
+
+function startDrag(event: PointerEvent<HTMLDivElement>, item: MediaItem, onMove: MoveMedia) {
+  const cell = event.currentTarget;
+  const rect = cell.getBoundingClientRect();
+  const [startX, startY] = toPercent(item.position);
+  const { clientX, clientY, pointerId } = event;
+  const clamp = (value: number) => Math.round(Math.max(0, Math.min(100, value)));
+  cell.setPointerCapture(pointerId);
+  const move = (next: globalThis.PointerEvent) => onMove(item.id, `${clamp(startX - ((next.clientX - clientX) / rect.width) * 100)}% ${clamp(startY - ((next.clientY - clientY) / rect.height) * 100)}%`);
+  const stop = () => {
+    cell.removeEventListener("pointermove", move);
+    cell.removeEventListener("pointerup", stop);
+    cell.removeEventListener("pointercancel", stop);
+  };
+  cell.addEventListener("pointermove", move);
+  cell.addEventListener("pointerup", stop);
+  cell.addEventListener("pointercancel", stop);
+}
+
+function MediaGrid({ media, appearance, onMove }: { media: MediaItem[]; appearance: TweetProject["appearance"]; onMove?: MoveMedia }) {
   if (!media.length) return null;
   const items = media.slice(0, 4);
   return (
-    <div className={`media-grid media-grid-${items.length}`} style={{ "--media-height": `${appearance.imageHeight}px`, "--media-radius": `${appearance.imageRadius}px` } as CSSProperties}>
+    <div className={`media-grid media-grid-${items.length} layout-${appearance.mediaLayout ?? "grid"} ${appearance.mediaNatural && items.length === 1 ? "is-natural" : ""}`} style={{ "--media-height": `${appearance.imageHeight}px`, "--media-radius": `${appearance.imageRadius}px` } as CSSProperties}>
       {items.map((item) => (
-        <div className="media-cell" key={item.id}>
+        <div className={`media-cell ${onMove ? "is-draggable" : ""}`} key={item.id} onPointerDown={onMove ? (event) => startDrag(event, item, onMove) : undefined}>
           <img
             src={item.src}
             alt="Post attachment"
             draggable={false}
             decoding="sync"
-            style={{ objectFit: item.fit, objectPosition: item.position, transform: item.zoom === 1 ? undefined : `scale(${item.zoom})` }}
+            style={{ objectFit: item.fit, objectPosition: item.position, transformOrigin: item.position, transform: item.zoom === 1 ? undefined : `scale(${item.zoom})` }}
           />
         </div>
       ))}
@@ -58,8 +85,8 @@ function MediaGrid({ media, appearance }: { media: MediaItem[]; appearance: Twee
   );
 }
 
-function AuthorLine({ name, handle, verified, badgeColor, time, avatar, avatarSize, compact = false, handleBelow = true }: {
-  name: string; handle: string; verified: boolean; badgeColor: string; time?: string; avatar?: string; avatarSize: number; compact?: boolean; handleBelow?: boolean;
+function AuthorLine({ name, handle, verified, badgeColor, time, avatar, avatarSize, compact = false, handleBelow = true, more = true }: {
+  name: string; handle: string; verified: boolean; badgeColor: string; time?: string; avatar?: string; avatarSize: number; compact?: boolean; handleBelow?: boolean; more?: boolean;
 }) {
   return (
     <div className="author-line">
@@ -73,7 +100,7 @@ function AuthorLine({ name, handle, verified, badgeColor, time, avatar, avatarSi
         </div>
         {handleBelow && <span className="author-handle">@{handle.replace(/^@/, "") || "username"}</span>}
       </div>
-      <MoreHorizontal className="more-icon" aria-hidden="true" />
+      {more && <MoreHorizontal className="more-icon" aria-hidden="true" />}
     </div>
   );
 }
@@ -129,11 +156,13 @@ function Metrics({ project }: { project: TweetProject }) {
   );
 }
 
-function SinglePost({ project, threadText }: { project: TweetProject; threadText?: string }) {
+type Interactions = { onMoveMedia?: MoveMedia; onEditText?: () => void };
+
+function SinglePost({ project, threadText, onMoveMedia, onEditText }: { project: TweetProject; threadText?: string } & Interactions) {
   const { appearance, profile, content, postType, metadata } = project;
   const bodyText = threadText ?? content.text;
   const authorInMiddle = content.authorPosition === "middle" && threadText === undefined;
-  const author = <AuthorLine name={profile.name} handle={profile.handle} verified={profile.verified} badgeColor={appearance.badgeColor || profile.badgeColor} avatar={profile.avatar} avatarSize={appearance.avatarSize} handleBelow={profile.handleBelow} />;
+  const author = <AuthorLine name={profile.name} handle={profile.handle} verified={profile.verified} badgeColor={appearance.badgeColor || profile.badgeColor} avatar={profile.avatar} avatarSize={appearance.avatarSize} handleBelow={profile.handleBelow} more={!appearance.hideFooter} />;
   return (
     <article className="tweet-card" style={{
       "--card-bg": appearance.background,
@@ -156,12 +185,13 @@ function SinglePost({ project, threadText }: { project: TweetProject; threadText
     } as CSSProperties}>
       {postType === "reply" && !threadText && <div className="reply-context">Replying to <span>@{project.replyContext.replace(/^@/, "") || "username"}</span></div>}
       {!authorInMiddle && author}
-      {bodyText && <div className="tweet-copy" style={{ textAlign: content.align }}>{textWithLinks(bodyText, appearance.accentColor)}</div>}
+      {bodyText && <div className="tweet-copy" style={{ textAlign: content.align }} onClick={threadText === undefined ? onEditText : undefined}>{textWithLinks(bodyText, appearance.accentColor)}</div>}
       {postType === "quote" && !threadText && <QuotedPost project={project} />}
       {postType === "poll" && !threadText && <Poll project={project} />}
-      {!threadText && <MediaGrid media={project.media} appearance={appearance} />}
+      {!threadText && <MediaGrid media={project.media} appearance={appearance} onMove={onMoveMedia} />}
       {authorInMiddle && <div className="author-middle">{author}</div>}
       {threadText === undefined && content.footerText && <div className="tweet-copy" style={{ textAlign: content.align }}>{textWithLinks(content.footerText, appearance.accentColor)}</div>}
+      {!appearance.hideFooter && <>
       <div className="tweet-timestamp">
         {[metadata.showTime && metadata.time, metadata.showDate && metadata.date, metadata.showSource && metadata.source, metadata.showLocation && metadata.location]
           .filter(Boolean).map((item, index) => <span key={`${item}-${index}`}>{index > 0 && <span className="post-dot">·</span>}{item}</span>)}
@@ -169,22 +199,26 @@ function SinglePost({ project, threadText }: { project: TweetProject; threadText
       </div>
       <div className="tweet-divider" />
       <Metrics project={project} />
+      </>}
     </article>
   );
 }
 
-export default function TweetArtwork({ project, className = "" }: { project: TweetProject; className?: string }) {
+export default function TweetArtwork({ project, className = "", onMoveMedia, onEditText }: { project: TweetProject; className?: string } & Interactions) {
   const { appearance } = project;
+  const [ratioWidth, ratioHeight] = (appearance.ratio ?? "auto").split(":").map(Number);
+  const minHeight = ratioHeight ? Math.round(((appearance.postWidth + 80) * ratioHeight) / ratioWidth) : undefined;
   const backgroundStyle: CSSProperties = appearance.stageType === "gradient"
     ? { background: appearance.stageGradient }
     : appearance.stageType === "image" && appearance.stageImage
       ? { backgroundImage: `url("${appearance.stageImage}")`, backgroundPosition: appearance.stagePosition, backgroundSize: "cover" }
       : { background: appearance.stageColor };
   return (
-    <div className={`tweet-artboard ${className}`} style={{ "--artboard-width": `${appearance.postWidth + 80}px`, "--stage-opacity": appearance.stageOpacity / 100 } as CSSProperties}>
+    <div className={`tweet-artboard ${className}`} style={{ "--artboard-width": `${appearance.postWidth + 80}px`, "--stage-opacity": appearance.stageOpacity / 100, minHeight } as CSSProperties}>
       <div className="artboard-background" style={backgroundStyle} />
+      {appearance.watermark && <img className={`watermark ${appearance.watermarkCorner}`} src={appearance.watermark} alt="" />}
       <div className="tweet-stack">
-        <SinglePost project={project} />
+        <SinglePost project={project} onMoveMedia={onMoveMedia} onEditText={onEditText} />
         {project.postType === "thread" && project.threadPosts.map((text, index) => (
           <div className="thread-followup" key={`thread-${index}`}>
             <div className="thread-connector" />

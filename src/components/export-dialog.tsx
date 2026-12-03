@@ -70,6 +70,7 @@ export default function ExportDialog({ targetRef, project, onClose }: { targetRe
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [readyFile, setReadyFile] = useState<File | null>(null);
   const [originalSize, setOriginalSize] = useState({ width: project.appearance.postWidth + 80, height: project.appearance.imageHeight + 240 });
 
   useEffect(() => {
@@ -88,6 +89,16 @@ export default function ExportDialog({ targetRef, project, onClose }: { targetRe
     && navigator.canShare({ files: [new File([""], "post.png", { type: "image/png" })] });
 
   const dimensions = useMemo(() => getDimensions(aspect, scale, customWidth, customHeight, originalSize.width, originalSize.height), [aspect, scale, customWidth, customHeight, originalSize]);
+
+  // iOS only opens the share sheet straight after a tap; if rendering took too long, ask for one more.
+  const shareFile = async (file: File) => {
+    try { await navigator.share({ files: [file] }); setReadyFile(null); }
+    catch (shareError) {
+      const name = shareError instanceof DOMException ? shareError.name : "";
+      if (name === "NotAllowedError") setReadyFile(file);
+      else if (name !== "AbortError") setError("Sharing failed. Use Download image instead.");
+    }
+  };
 
   const renderExport = async (copy = false, share = false) => {
     const target = targetRef.current?.firstElementChild as HTMLElement | null | undefined;
@@ -130,8 +141,7 @@ export default function ExportDialog({ targetRef, project, onClose }: { targetRe
       }
       const fileName = `${project.title.trim().replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(/^-|-$/g, "") || "post"}.${format}`;
       if (share) {
-        try { await navigator.share({ files: [new File([blob], fileName, { type: mimeType })] }); }
-        catch (shareError) { if (!(shareError instanceof DOMException && shareError.name === "AbortError")) throw shareError; }
+        await shareFile(new File([blob], fileName, { type: mimeType }));
         return;
       }
       const url = URL.createObjectURL(blob);
@@ -162,7 +172,7 @@ export default function ExportDialog({ targetRef, project, onClose }: { targetRe
         <div className="quality-row"><label htmlFor="export-quality">Image quality <strong>{quality}%</strong></label><input id="export-quality" type="range" min={60} max={100} value={quality} disabled={format === "png"} onChange={(event) => setQuality(Number(event.target.value))} /><span>{format === "png" ? "PNG uses lossless compression" : "Higher quality creates a larger file"}</span></div>
         <div className="export-size-line"><span>Output size</span><strong>{Math.round(dimensions.width).toLocaleString()} × {Math.round(dimensions.height).toLocaleString()} px</strong></div>
         {error && <div className="inline-error" role="alert">{error}</div>}
-        <div className="dialog-actions">{canShare && <button className="secondary-button" type="button" onClick={() => void renderExport(false, true)} disabled={busy}><Share2 size={16} />Share</button>}<button className="secondary-button" type="button" onClick={() => void renderExport(true)} disabled={busy}>{copied ? <Check size={16} /> : <Clipboard size={16} />}{copied ? "Copied" : "Copy image"}</button><button className="primary-button" type="button" onClick={() => void renderExport()} disabled={busy}>{busy ? <LoaderCircle className="spin-icon" size={16} /> : <Download size={16} />}{busy ? "Rendering image…" : "Download image"}</button></div>
+        <div className="dialog-actions">{canShare && <button className="secondary-button" type="button" onClick={() => void (readyFile ? shareFile(readyFile) : renderExport(false, true))} disabled={busy}><Share2 size={16} />{readyFile ? "Tap again to save" : "Save to Photos / Share"}</button>}<button className="secondary-button" type="button" onClick={() => void renderExport(true)} disabled={busy}>{copied ? <Check size={16} /> : <Clipboard size={16} />}{copied ? "Copied" : "Copy image"}</button><button className="primary-button" type="button" onClick={() => void renderExport()} disabled={busy}>{busy ? <LoaderCircle className="spin-icon" size={16} /> : <Download size={16} />}{busy ? "Rendering image…" : "Download image"}</button></div>
       </section>
     </div>
   );

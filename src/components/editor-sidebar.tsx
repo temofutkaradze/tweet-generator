@@ -3,6 +3,7 @@
 
 import { useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, ImagePlus, Plus, Trash2, Upload, X } from "lucide-react";
+import { saveBrand } from "@/lib/brand";
 import { createId, type MediaItem, type MetricKey, type TweetProject } from "@/lib/model";
 
 type UpdateProject = (update: (current: TweetProject) => TweetProject) => void;
@@ -87,6 +88,8 @@ export default function EditorSidebar({ project, onProjectChange }: { project: T
   const mediaInput = useRef<HTMLInputElement>(null);
   const replaceMediaInput = useRef<HTMLInputElement>(null);
   const backgroundInput = useRef<HTMLInputElement>(null);
+  const logoInput = useRef<HTMLInputElement>(null);
+  const [brandMessage, setBrandMessage] = useState("");
   const [mediaError, setMediaError] = useState("");
   const [uploading, setUploading] = useState(false);
   const [replaceTarget, setReplaceTarget] = useState<string | null>(null);
@@ -139,10 +142,14 @@ export default function EditorSidebar({ project, onProjectChange }: { project: T
     <aside className="editor-sidebar">
       <div className="sidebar-scroll">
         <div className="format-picker">
-          <Field label="Post format"><select className="select-input" value={appearance.format} onChange={(event) => {
-            const format = event.target.value as TweetProject["appearance"]["format"];
-            onProjectChange((current) => ({ ...current, appearance: { ...current.appearance, format, postWidth: format === "phone" ? 420 : 620 } }));
-          }}><option value="phone">Phone (default)</option><option value="desktop">Laptop</option></select></Field>
+          <div className="field-grid">
+            <Field label="Post format"><select className="select-input" value={appearance.format} onChange={(event) => {
+              const format = event.target.value as TweetProject["appearance"]["format"];
+              onProjectChange((current) => ({ ...current, appearance: { ...current.appearance, format, postWidth: format === "phone" ? 420 : 620 } }));
+            }}><option value="phone">Phone (default)</option><option value="desktop">Laptop</option></select></Field>
+            <Field label="Image size"><select className="select-input" value={appearance.ratio ?? "auto"} onChange={(event) => updateAppearance("ratio", event.target.value)}><option value="auto">Fit to post</option><option value="4:5">Portrait 4:5</option><option value="1:1">Square 1:1</option><option value="9:16">Story 9:16</option></select></Field>
+          </div>
+          <Toggle label="Clean style (hide date, counts, buttons)" checked={Boolean(appearance.hideFooter)} onChange={(hideFooter) => onProjectChange((current) => ({ ...current, appearance: { ...current.appearance, hideFooter } }))} />
         </div>
         <Section title="Profile" description="Who’s posting" defaultOpen>
           <div className="avatar-upload-row">
@@ -156,10 +163,19 @@ export default function EditorSidebar({ project, onProjectChange }: { project: T
           <div className="setting-inline"><Toggle label="Verified badge" checked={profile.verified} onChange={(verified) => updateProfile("verified", verified)} /><input type="color" className="inline-color" value={profile.badgeColor} aria-label="Verification badge color" onChange={(event) => updateProfile("badgeColor", event.target.value)} /></div>
         </Section>
 
+        <Section title="My brand" description="Reuse your name, photo and logo">
+          <input ref={logoInput} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(event) => void handleSingleImage(event, (logo) => updateAppearance("watermark", logo))} />
+          <button type="button" className="outline-button full-button" onClick={() => logoInput.current?.click()}><ImagePlus size={15} /> {appearance.watermark ? "Change corner logo" : "Add corner logo"}</button>
+          {appearance.watermark && <><Field label="Logo corner"><select className="select-input" value={appearance.watermarkCorner} onChange={(event) => updateAppearance("watermarkCorner", event.target.value)}><option value="top-left">Top left</option><option value="top-right">Top right</option><option value="bottom-left">Bottom left</option><option value="bottom-right">Bottom right</option></select></Field><button type="button" className="text-button danger-text" onClick={() => updateAppearance("watermark", "")}><X size={13} /> Remove logo</button></>}
+          <button type="button" className="outline-button full-button" onClick={() => setBrandMessage(saveBrand(project) ? "Saved. Reset now starts with your profile and logo." : "Could not save. Try smaller images.")}>Save as my profile</button>
+          {mediaError && <div className="inline-error" role="alert">{mediaError}</div>}
+          {brandMessage && <span className="field-hint" role="status">{brandMessage}</span>}
+        </Section>
+
         <Section title="Post content" description="Text and format" defaultOpen>
           <Field label="Post type"><select className="select-input" value={project.postType} onChange={(event) => onProjectChange((current) => ({ ...current, postType: event.target.value as TweetProject["postType"] }))}><option value="post">Standard post</option><option value="reply">Reply</option><option value="quote">Quote post</option><option value="thread">Thread</option><option value="poll">Poll</option></select></Field>
           {project.postType === "reply" && <Field label="Replying to"><TextInput value={project.replyContext} onChange={(event) => onProjectChange((current) => ({ ...current, replyContext: event.target.value }))} placeholder="username" /></Field>}
-          <Field label="Post text" hint={`${project.content.text.length} characters`}><textarea className="text-area" value={project.content.text} rows={7} placeholder="What’s happening?" onChange={(event) => onProjectChange((current) => ({ ...current, content: { ...current.content, text: event.target.value } }))} /></Field>
+          <Field label="Post text" hint={`${project.content.text.length} characters`}><textarea id="post-text" className="text-area" value={project.content.text} rows={7} placeholder="What’s happening?" onChange={(event) => onProjectChange((current) => ({ ...current, content: { ...current.content, text: event.target.value } }))} /></Field>
           <Field label="Author position"><select className="select-input" value={project.content.authorPosition ?? "top"} onChange={(event) => onProjectChange((current) => ({ ...current, content: { ...current.content, authorPosition: event.target.value as TweetProject["content"]["authorPosition"] } }))}><option value="top">Above the text (default)</option><option value="middle">Below the text and images</option></select></Field>
           <Field label="Text at the bottom" hint="optional"><textarea className="text-area compact-area" rows={3} value={project.content.footerText ?? ""} placeholder="e.g. Who did it better?" onChange={(event) => onProjectChange((current) => ({ ...current, content: { ...current.content, footerText: event.target.value } }))} /></Field>
           <div className="align-control" role="group" aria-label="Text alignment">
@@ -171,6 +187,9 @@ export default function EditorSidebar({ project, onProjectChange }: { project: T
         </Section>
 
         <Section title="Media" description={`${project.media.length} of 4 images`}>
+          <Toggle label="Show a single photo uncropped" checked={Boolean(appearance.mediaNatural)} onChange={(mediaNatural) => onProjectChange((current) => ({ ...current, appearance: { ...current.appearance, mediaNatural } }))} />
+          {project.media.length > 1 && <Field label="Photo layout"><select className="select-input" value={appearance.mediaLayout ?? "grid"} onChange={(event) => updateAppearance("mediaLayout", event.target.value)}><option value="grid">Grid</option><option value="row">Side by side</option><option value="column">Stacked</option></select></Field>}
+          <span className="field-hint">Drag a photo in the preview to reposition it.</span>
           <input ref={mediaInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden onChange={(event) => void addMedia(event)} />
           <input ref={replaceMediaInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={(event) => {
             const file = event.target.files?.[0];
@@ -183,7 +202,7 @@ export default function EditorSidebar({ project, onProjectChange }: { project: T
               setMediaError("");
             }).catch((error: unknown) => setMediaError(error instanceof Error ? error.message : "Image upload failed.")).finally(() => setUploading(false));
           }} />
-          {project.media.length === 0 ? <button type="button" className="upload-dropzone" onClick={() => mediaInput.current?.click()}><span className="upload-icon"><ImagePlus size={19} /></span><strong>{uploading ? "Adding images…" : "Add images to your post"}</strong><span>PNG, JPG, WebP or GIF · up to 4</span></button> : <div className="media-editor-list">{project.media.map((item, index) => <div className="media-editor-card" key={item.id}><img className="media-thumb" src={item.src} alt={`Post media ${index + 1}`} /><div className="media-controls"><div className="media-controls-top"><strong>Image {index + 1}</strong><div><button className="icon-button subtle" type="button" title="Replace image" onClick={() => { setReplaceTarget(item.id); replaceMediaInput.current?.click(); }} aria-label="Replace image"><Upload size={13} /></button><button className="icon-button subtle" type="button" disabled={index === 0} onClick={() => moveMedia(index, -1)} aria-label="Move image earlier"><ArrowUp size={14} /></button><button className="icon-button subtle" type="button" disabled={index === project.media.length - 1} onClick={() => moveMedia(index, 1)} aria-label="Move image later"><ArrowDown size={14} /></button><button className="icon-button subtle danger-text" type="button" aria-label="Remove image" onClick={() => onProjectChange((current) => ({ ...current, media: current.media.filter((mediaItem) => mediaItem.id !== item.id) }))}><Trash2 size={14} /></button></div></div><div className="media-option-grid"><label><span>Fit</span><select value={item.fit} className="select-input mini-select" onChange={(event) => onProjectChange((current) => ({ ...current, media: current.media.map((mediaItem) => mediaItem.id === item.id ? { ...mediaItem, fit: event.target.value as MediaItem["fit"] } : mediaItem) }))}><option value="cover">Cover</option><option value="contain">Contain</option></select></label><label><span>Crop</span><select value={item.position} className="select-input mini-select" onChange={(event) => onProjectChange((current) => ({ ...current, media: current.media.map((mediaItem) => mediaItem.id === item.id ? { ...mediaItem, position: event.target.value } : mediaItem) }))}><option>center</option><option>top</option><option>bottom</option><option>left</option><option>right</option></select></label></div><label className="media-zoom"><span>Zoom</span><input type="range" min="1" max="2" step="0.05" value={item.zoom} onChange={(event) => onProjectChange((current) => ({ ...current, media: current.media.map((mediaItem) => mediaItem.id === item.id ? { ...mediaItem, zoom: Number(event.target.value) } : mediaItem) }))} /></label></div></div>)}</div>}
+          {project.media.length === 0 ? <button type="button" className="upload-dropzone" onClick={() => mediaInput.current?.click()}><span className="upload-icon"><ImagePlus size={19} /></span><strong>{uploading ? "Adding images…" : "Add images to your post"}</strong><span>PNG, JPG, WebP or GIF · up to 4</span></button> : <div className="media-editor-list">{project.media.map((item, index) => <div className="media-editor-card" key={item.id}><img className="media-thumb" src={item.src} alt={`Post media ${index + 1}`} /><div className="media-controls"><div className="media-controls-top"><strong>Image {index + 1}</strong><div><button className="icon-button subtle" type="button" title="Replace image" onClick={() => { setReplaceTarget(item.id); replaceMediaInput.current?.click(); }} aria-label="Replace image"><Upload size={13} /></button><button className="icon-button subtle" type="button" disabled={index === 0} onClick={() => moveMedia(index, -1)} aria-label="Move image earlier"><ArrowUp size={14} /></button><button className="icon-button subtle" type="button" disabled={index === project.media.length - 1} onClick={() => moveMedia(index, 1)} aria-label="Move image later"><ArrowDown size={14} /></button><button className="icon-button subtle danger-text" type="button" aria-label="Remove image" onClick={() => onProjectChange((current) => ({ ...current, media: current.media.filter((mediaItem) => mediaItem.id !== item.id) }))}><Trash2 size={14} /></button></div></div><div className="media-option-grid"><label><span>Fit</span><select value={item.fit} className="select-input mini-select" onChange={(event) => onProjectChange((current) => ({ ...current, media: current.media.map((mediaItem) => mediaItem.id === item.id ? { ...mediaItem, fit: event.target.value as MediaItem["fit"] } : mediaItem) }))}><option value="cover">Cover</option><option value="contain">Contain</option></select></label><label><span>Crop</span><select value={item.position} className="select-input mini-select" onChange={(event) => onProjectChange((current) => ({ ...current, media: current.media.map((mediaItem) => mediaItem.id === item.id ? { ...mediaItem, position: event.target.value } : mediaItem) }))}><option>center</option><option>top</option><option>bottom</option><option>left</option><option>right</option>{item.position.includes("%") && <option value={item.position}>custom</option>}</select></label></div><label className="media-zoom"><span>Zoom</span><input type="range" min="1" max="2" step="0.05" value={item.zoom} onChange={(event) => onProjectChange((current) => ({ ...current, media: current.media.map((mediaItem) => mediaItem.id === item.id ? { ...mediaItem, zoom: Number(event.target.value) } : mediaItem) }))} /></label></div></div>)}</div>}
           {project.media.length > 0 && project.media.length < 4 && <button type="button" className="outline-button full-button add-image-button" onClick={() => mediaInput.current?.click()} disabled={uploading}><Plus size={15} /> {uploading ? "Adding images…" : "Add another image"}</button>}
           {mediaError && <div className="inline-error" role="alert">{mediaError}</div>}
           {project.media.length > 0 && <button type="button" className="text-button danger-text clear-media" onClick={() => onProjectChange((current) => ({ ...current, media: [] }))}><Trash2 size={13} /> Clear all images</button>}

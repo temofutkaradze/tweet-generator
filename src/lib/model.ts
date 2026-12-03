@@ -65,6 +65,12 @@ export interface TweetProject {
   appearance: {
     theme: ThemeName;
     format: "phone" | "desktop";
+    ratio: "auto" | "4:5" | "1:1" | "9:16";
+    hideFooter: boolean;
+    mediaNatural: boolean;
+    mediaLayout: "grid" | "row" | "column";
+    watermark: string;
+    watermarkCorner: "top-left" | "top-right" | "bottom-left" | "bottom-right";
     background: string;
     textColor: string;
     secondaryColor: string;
@@ -112,6 +118,12 @@ export interface ProjectTemplate {
 const lightAppearance: TweetProject["appearance"] = {
   theme: "light",
   format: "phone",
+  ratio: "auto",
+  hideFooter: false,
+  mediaNatural: false,
+  mediaLayout: "grid",
+  watermark: "",
+  watermarkCorner: "bottom-right",
   background: "#ffffff",
   textColor: "#0f1419",
   secondaryColor: "#536471",

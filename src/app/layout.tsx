@@ -6,6 +6,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Postcraft — Social Post Studio",
   description: "Create, customize, and export polished social post artwork in your browser.",
+  icons: { apple: "/icon-512.png" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
