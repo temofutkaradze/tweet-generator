@@ -144,7 +144,7 @@ export default function ExportDialog({ targetRef, project, onClose }: { targetRe
   return (
     <div className="dialog-scrim" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section className="export-dialog" role="dialog" aria-modal="true" aria-labelledby="export-title">
-        <div className="dialog-heading"><div><span className="eyebrow">FINISH & EXPORT</span><h2 id="export-title">Create your image</h2><p>Sharp, high-resolution artwork from your live preview.</p></div><button className="icon-button" onClick={onClose} aria-label="Close export dialog"><X size={18} /></button></div>
+        <div className="dialog-heading"><div><h2 id="export-title">Create your image</h2><p>Sharp, high-resolution artwork from your live preview.</p></div><button className="icon-button" onClick={onClose} aria-label="Close export dialog"><X size={18} /></button></div>
         <div className="export-preview-row"><div className="export-thumb"><div className="export-thumb-post" style={{ background: project.appearance.background }}><i /><span /><span /><b /></div></div><div><strong>{project.title || "Untitled post"}</strong><span>Only the post artwork is included</span></div></div>
         <div className="export-form-grid">
           <label className="field"><span className="field-label">File format</span><select className="select-input" value={format} onChange={(event) => setFormat(event.target.value as ExportFormat)}><option value="png">PNG · Lossless</option><option value="jpg">JPG · Smaller file</option><option value="webp">WebP · Modern format</option></select></label>

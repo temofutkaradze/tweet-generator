@@ -117,7 +117,6 @@ export default function EditorSidebar({ project, onProjectChange }: { project: T
 
   return (
     <aside className="editor-sidebar">
-      <div className="sidebar-heading"><div><span className="eyebrow">COMPOSER</span><h2>Post details</h2></div><span className="live-indicator"><i /> Live</span></div>
       <div className="sidebar-scroll">
         <Section title="Profile" description="Who’s posting" defaultOpen>
           <div className="avatar-upload-row">
@@ -213,7 +212,6 @@ export default function EditorSidebar({ project, onProjectChange }: { project: T
           <RangeField label="Letter spacing" value={appearance.letterSpacing} min={-1} max={2} step={0.1} suffix=" px" onChange={(value) => updateAppearance("letterSpacing", value)} />
         </Section>
       </div>
-      <div className="sidebar-footnote"><span className="keyboard-hint">⌘ / Ctrl + Z</span> Undo changes <span className="autosave-note">Changes save automatically</span></div>
     </aside>
   );
 }

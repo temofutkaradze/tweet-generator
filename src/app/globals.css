@@ -352,7 +352,7 @@ input[type="range"] { width: 100%; height: 4px; margin: 3px 0; border-radius: 10
   .topbar { gap: 14px; padding: 0 16px; }
   .brand-block { min-width: 135px; }
   .project-name-block { flex-basis: 160px; }
-  .workspace { grid-template-columns: 290px minmax(0, 1fr); }
+  
   .toolbar-button { padding: 0 8px; }
   .save-state { margin-right: 0; }
   .preview-canvas-scroll { padding: 24px 18px; }
@@ -363,7 +363,7 @@ input[type="range"] { width: 100%; height: 4px; margin: 3px 0; border-radius: 10
   .topbar { gap: 11px; }
   .brand-block { min-width: 120px; }
   .project-name-block { flex-basis: 140px; }
-  .workspace { grid-template-columns: 275px minmax(0, 1fr); }
+  
   .save-state { display: none; }
   .preview-toolbar { padding: 0 16px; }
   .preview-export-link { display: none; }
@@ -642,4 +642,26 @@ input[type="range"] { width: 100%; height: 4px; margin: 3px 0; border-radius: 10
 @media (max-width: 420px) {
   .export-form-grid, .field-grid { grid-template-columns: 1fr; }
   .brand-copy { display: none; }
+}
+
+/* Readable type and comfortable controls on laptops (phones are sized above) */
+@media (min-width: 761px) {
+  .workspace { grid-template-columns: clamp(320px, 28vw, 400px) minmax(0, 1fr); }
+  .artwork-frame { margin: auto; }
+  .section-name { font-size: 14px; }
+  .section-name > span, .field-label, .field-hint, .range-label, .range-label strong, .toggle-row, .metric-editor-label,
+  .avatar-upload-copy > span, .avatar-upload-copy strong, .text-button, .subsection-heading, .media-option-grid label,
+  .media-zoom, .media-controls-top strong, .thread-input-top, .inline-error, .toolbar-button, .theme-toggle,
+  .primary-button, .secondary-button, .outline-button, .preview-export-link, .preview-foot, .duplicate-shortcut, .project-name-button { font-size: 12.5px; }
+  .preview-heading strong { font-size: 14px; }
+  .text-input, .select-input, .text-area, .color-input-wrap .text-input { min-height: 38px; font-size: 13.5px; }
+  .toggle-row { min-height: 36px; }
+  .section-content { gap: 15px; }
+}
+.preview-foot { justify-content: flex-end; }
+.preview-foot .shortcut-hint { border: 0; }
+@media (min-width: 761px) and (max-width: 1100px) {
+  .topbar { gap: 8px; padding: 0 12px; }
+  .brand-copy, .topbar-divider, .theme-toggle span, .library-trigger span, .projects-trigger span, .save-state { display: none; }
+  .brand-block { min-width: 0; }
 }
