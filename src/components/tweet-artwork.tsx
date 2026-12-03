@@ -131,6 +131,8 @@ function Metrics({ project }: { project: TweetProject }) {
 function SinglePost({ project, threadText }: { project: TweetProject; threadText?: string }) {
   const { appearance, profile, content, postType, metadata } = project;
   const bodyText = threadText ?? content.text;
+  const authorInMiddle = content.authorPosition === "middle" && threadText === undefined;
+  const author = <AuthorLine name={profile.name} handle={profile.handle} verified={profile.verified} badgeColor={appearance.badgeColor || profile.badgeColor} avatar={profile.avatar} avatarSize={appearance.avatarSize} handleBelow={profile.handleBelow} />;
   return (
     <article className="tweet-card" style={{
       "--card-bg": appearance.background,
@@ -152,11 +154,13 @@ function SinglePost({ project, threadText }: { project: TweetProject; threadText
       "--tweet-font": appearance.fontFamily === "serif" ? "Georgia, 'Times New Roman', serif" : appearance.fontFamily === "mono" ? "'SFMono-Regular', Consolas, monospace" : appearance.fontFamily === "georgia" ? "Georgia, serif" : "Arial, Helvetica, sans-serif",
     } as CSSProperties}>
       {postType === "reply" && !threadText && <div className="reply-context">Replying to <span>@{project.replyContext.replace(/^@/, "") || "username"}</span></div>}
-      <AuthorLine name={profile.name} handle={profile.handle} verified={profile.verified} badgeColor={appearance.badgeColor || profile.badgeColor} avatar={profile.avatar} avatarSize={appearance.avatarSize} handleBelow={profile.handleBelow} />
+      {!authorInMiddle && author}
       {bodyText && <div className="tweet-copy" style={{ textAlign: content.align }}>{textWithLinks(bodyText, appearance.accentColor)}</div>}
       {postType === "quote" && !threadText && <QuotedPost project={project} />}
       {postType === "poll" && !threadText && <Poll project={project} />}
       {!threadText && <MediaGrid media={project.media} appearance={appearance} />}
+      {authorInMiddle && <div className="author-middle">{author}</div>}
+      {threadText === undefined && content.footerText && <div className="tweet-copy" style={{ textAlign: content.align }}>{textWithLinks(content.footerText, appearance.accentColor)}</div>}
       <div className="tweet-timestamp">
         {[metadata.showTime && metadata.time, metadata.showDate && metadata.date, metadata.showSource && metadata.source, metadata.showLocation && metadata.location]
           .filter(Boolean).map((item, index) => <span key={`${item}-${index}`}>{index > 0 && <span className="post-dot">·</span>}{item}</span>)}

@@ -26,6 +26,8 @@ export interface TweetProject {
   content: {
     text: string;
     align: "left" | "center" | "right";
+    authorPosition: "top" | "middle";
+    footerText: string;
   };
   media: MediaItem[];
   engagement: {
@@ -151,6 +153,8 @@ export const DEFAULT_PROJECT: TweetProject = {
   content: {
     text: "Some mornings make it easier to slow down and notice the little things.\n\nA quiet path, a good cup of coffee, and nowhere else to be.",
     align: "left",
+    authorPosition: "top",
+    footerText: "",
   },
   media: [{ id: "sample-landscape", src: "/quiet-morning.svg", fit: "cover", position: "center", zoom: 1 }],
   engagement: {

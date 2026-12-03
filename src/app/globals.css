@@ -668,3 +668,4 @@ input[type="range"] { width: 100%; height: 4px; margin: 3px 0; border-radius: 10
 .author-copy.is-stacked { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; }
 .author-copy.is-stacked > * { max-width: 100%; }
 .author-copy.is-stacked .author-handle { white-space: nowrap; }
+.author-middle { margin-top: calc(var(--card-gap, 12px) + 4px); }
