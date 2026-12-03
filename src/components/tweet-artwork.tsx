@@ -49,7 +49,8 @@ function MediaGrid({ media, appearance }: { media: MediaItem[]; appearance: Twee
             src={item.src}
             alt="Post attachment"
             draggable={false}
-            style={{ objectFit: item.fit, objectPosition: item.position, transform: `scale(${item.zoom})` }}
+            decoding="sync"
+            style={{ objectFit: item.fit, objectPosition: item.position, transform: item.zoom === 1 ? undefined : `scale(${item.zoom})` }}
           />
         </div>
       ))}
