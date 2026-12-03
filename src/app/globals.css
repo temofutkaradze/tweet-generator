@@ -197,7 +197,7 @@ input[type="range"] { width: 100%; height: 4px; margin: 3px 0; border-radius: 10
 .tweet-copy { margin-top: var(--card-gap, 12px); color: var(--card-text); font-size: var(--font-size, 17px); font-weight: var(--font-weight, 400); line-height: var(--line-height, 1.42); letter-spacing: var(--letter-spacing, 0); overflow-wrap: anywhere; white-space: pre-wrap; }
 .reply-context { margin: 0 0 13px 58px; color: var(--card-muted); font-family: Arial, sans-serif; font-size: 12px; }
 .reply-context span { color: var(--card-accent); }
-.media-grid { display: grid; grid-template-columns: 1fr; gap: 2px; height: var(--media-height, 320px); margin-top: 15px; overflow: hidden; border-radius: var(--media-radius, 16px); background: #e9edf0; }
+.media-grid { display: grid; grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr); gap: 2px; height: var(--media-height, 320px); margin-top: 15px; overflow: hidden; border-radius: var(--media-radius, 16px); background: #e9edf0; }
 .media-grid-2 { grid-template-columns: 1fr 1fr; }
 .media-grid-3 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
 .media-grid-3 .media-cell:first-child { grid-row: 1 / 3; }
@@ -669,3 +669,4 @@ input[type="range"] { width: 100%; height: 4px; margin: 3px 0; border-radius: 10
 .author-copy.is-stacked > * { max-width: 100%; }
 .author-copy.is-stacked .author-handle { white-space: nowrap; }
 .author-middle { margin-top: calc(var(--card-gap, 12px) + 4px); }
+.format-picker { padding: 14px 20px; border-bottom: 1px solid var(--line); }

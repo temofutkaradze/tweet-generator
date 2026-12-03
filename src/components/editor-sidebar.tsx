@@ -7,7 +7,27 @@ import { createId, type MediaItem, type MetricKey, type TweetProject } from "@/l
 
 type UpdateProject = (update: (current: TweetProject) => TweetProject) => void;
 
-function fileToDataUrl(file: File): Promise<string> {
+const MAX_IMAGE_SIDE = 2048;
+
+async function fileToDataUrl(file: File): Promise<string> {
+  const original = await readAsDataUrl(file);
+  if (file.type === "image/gif") return original;
+  const image = new Image();
+  image.src = original;
+  try { await image.decode(); }
+  catch { throw new Error("This image could not be opened. Try a JPG or PNG."); }
+  const scale = MAX_IMAGE_SIDE / Math.max(image.naturalWidth, image.naturalHeight);
+  if (scale >= 1) return original;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(image.naturalWidth * scale);
+  canvas.height = Math.round(image.naturalHeight * scale);
+  const context = canvas.getContext("2d");
+  if (!context) return original;
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL(file.type === "image/jpeg" ? "image/jpeg" : "image/png", 0.9);
+}
+
+function readAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error("This image could not be read."));
@@ -94,14 +114,14 @@ export default function EditorSidebar({ project, onProjectChange }: { project: T
     if (!files.length) return;
     const accepted = files.filter((file) => ["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type));
     if (accepted.length !== files.length) setMediaError("Some files were skipped. Choose PNG, JPG, WebP, or GIF images.");
-    if (project.media.length + accepted.length > 4) {
+    if (project.media.filter((item) => item.id !== "sample-landscape").length + accepted.length > 4) {
       setMediaError("A post can include up to four images.");
       return;
     }
     setUploading(true);
     try {
       const newItems = await Promise.all(accepted.map(async (file): Promise<MediaItem> => ({ id: createId("media"), src: await fileToDataUrl(file), fit: "cover", position: "center", zoom: 1 })));
-      onProjectChange((current) => ({ ...current, media: [...current.media, ...newItems].slice(0, 4) }));
+      onProjectChange((current) => ({ ...current, media: [...current.media.filter((item) => item.id !== "sample-landscape"), ...newItems].slice(0, 4) }));
       if (accepted.length === files.length) setMediaError("");
     } catch (error) { setMediaError(error instanceof Error ? error.message : "Image upload failed."); }
     finally { setUploading(false); }
@@ -118,6 +138,12 @@ export default function EditorSidebar({ project, onProjectChange }: { project: T
   return (
     <aside className="editor-sidebar">
       <div className="sidebar-scroll">
+        <div className="format-picker">
+          <Field label="Post format"><select className="select-input" value={appearance.format} onChange={(event) => {
+            const format = event.target.value as TweetProject["appearance"]["format"];
+            onProjectChange((current) => ({ ...current, appearance: { ...current.appearance, format, postWidth: format === "phone" ? 420 : 620 } }));
+          }}><option value="phone">Phone (default)</option><option value="desktop">Laptop</option></select></Field>
+        </div>
         <Section title="Profile" description="Who’s posting" defaultOpen>
           <div className="avatar-upload-row">
             <div className="avatar-preview">{profile.avatar ? <img src={profile.avatar} alt="Profile" /> : <span>{profile.name.split(/\s+/).filter(Boolean).map((word) => word[0]).join("").slice(0, 2).toUpperCase() || "A"}</span>}</div>

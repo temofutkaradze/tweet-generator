@@ -64,6 +64,7 @@ export interface TweetProject {
   };
   appearance: {
     theme: ThemeName;
+    format: "phone" | "desktop";
     background: string;
     textColor: string;
     secondaryColor: string;
@@ -110,6 +111,7 @@ export interface ProjectTemplate {
 
 const lightAppearance: TweetProject["appearance"] = {
   theme: "light",
+  format: "phone",
   background: "#ffffff",
   textColor: "#0f1419",
   secondaryColor: "#536471",
@@ -121,7 +123,7 @@ const lightAppearance: TweetProject["appearance"] = {
   fontWeight: 400,
   lineHeight: 1.42,
   letterSpacing: 0,
-  postWidth: 620,
+  postWidth: 420,
   padding: 24,
   avatarSize: 48,
   gap: 12,

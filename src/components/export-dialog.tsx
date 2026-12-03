@@ -97,6 +97,13 @@ export default function ExportDialog({ targetRef, project, onClose }: { targetRe
     try {
       await waitForArtwork(target);
       const pixelRatio = Math.max(1, Math.min(8, Math.max(dimensions.width / Math.max(target.offsetWidth, 1), dimensions.height / Math.max(target.offsetHeight, 1))));
+      // Safari can leave images blank on the first pass, so warm it up before the real render.
+      if (/^((?!chrome|android|crios|fxios).)*safari|iphone|ipad/i.test(navigator.userAgent)) {
+        for (let pass = 0; pass < 2; pass += 1) {
+          await toCanvas(target, { pixelRatio, cacheBust: true, skipAutoScale: true });
+          await new Promise((resolve) => window.setTimeout(resolve, 150));
+        }
+      }
       const sourceCanvas = await toCanvas(target, { pixelRatio, cacheBust: true, skipAutoScale: true });
       const canvas = document.createElement("canvas");
       canvas.width = Math.max(1, Math.round(dimensions.width));

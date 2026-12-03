@@ -60,10 +60,12 @@ function subscribeToPhone(onChange: () => void) {
   return () => media.removeEventListener("change", onChange);
 }
 
-// Projects saved before the username layout option also had rounded cards; move them to the new look once.
+// Bring projects saved by earlier versions up to the current defaults, once.
 function upgradeProject(project: TweetProject): TweetProject {
-  if (typeof project.profile.handleBelow === "boolean") return project;
-  return { ...project, profile: { ...project.profile, handleBelow: true }, appearance: { ...project.appearance, radius: 0 } };
+  let next = project;
+  if (typeof next.profile.handleBelow !== "boolean") next = { ...next, profile: { ...next.profile, handleBelow: true }, appearance: { ...next.appearance, radius: 0 } };
+  if (!next.appearance.format) next = { ...next, appearance: { ...next.appearance, format: "phone", postWidth: 420 } };
+  return next;
 }
 
 export default function AppShell() {
@@ -234,7 +236,7 @@ export default function AppShell() {
   };
 
   const applyTemplate = (template: ProjectTemplate) => {
-    setProject((current) => ({ ...current, appearance: { ...template.appearance } }));
+    setProject((current) => ({ ...current, appearance: { ...template.appearance, format: current.appearance.format, postWidth: current.appearance.postWidth } }));
     setLibraryOpen(false);
     showNotice(`${template.name} applied`);
   };
