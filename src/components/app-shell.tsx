@@ -1,17 +1,24 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowDownToLine, Check, ChevronDown, Command, Copy, Download, Eye, FilePlus2, Layers3, Minus, Moon, RotateCcw, Redo2, Save, Sun, Undo2, X } from "lucide-react";
-import EditorSidebar from "@/components/editor-sidebar";
+import { ArrowDownToLine, Check, ChevronDown, Command, Copy, Download, Eye, Heart, Image as ImageIcon, Palette, Layers3, Minus, Moon, RotateCcw, Redo2, Save, Sun, Type, Undo2, UserRound, X } from "lucide-react";
+import { flushSync } from "react-dom";
+import EditorSidebar, { type ToolId } from "@/components/editor-sidebar";
 import ExportDialog from "@/components/export-dialog";
 import LibraryDialog, { type LibraryTab } from "@/components/library-dialog";
 import TweetArtwork from "@/components/tweet-artwork";
 import { withBrand } from "@/lib/brand";
-import { BUILT_IN_TEMPLATES, createId, DEFAULT_PROJECT, type ProjectTemplate, type SavedProject, type TweetProject } from "@/lib/model";
+import { BUILT_IN_TEMPLATES, createId, DEFAULT_PROJECT, type MediaItem, type ProjectTemplate, type SavedProject, type TweetProject } from "@/lib/model";
 import { loadWorkspace, saveWorkspace, type WorkspaceData } from "@/lib/storage";
 import { toggleUiTheme, useUiTheme } from "@/lib/theme";
 
-type MobileView = "editor" | "preview";
+const TOOLS: { id: ToolId; label: string; Icon: typeof Type }[] = [
+  { id: "text", label: "Text", Icon: Type },
+  { id: "photo", label: "Photo", Icon: ImageIcon },
+  { id: "profile", label: "Profile", Icon: UserRound },
+  { id: "stats", label: "Stats", Icon: Heart },
+  { id: "style", label: "Style", Icon: Palette },
+];
 
 function normalizeImportedProject(imported: TweetProject): TweetProject {
   const appearance = { ...DEFAULT_PROJECT.appearance, ...imported.appearance };
@@ -82,7 +89,7 @@ export default function AppShell() {
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [libraryTab, setLibraryTab] = useState<LibraryTab>("templates");
   const [previewZoom, setPreviewZoom] = useState(100);
-  const [mobileView, setMobileView] = useState<MobileView>("editor");
+  const [tool, setTool] = useState<ToolId | null>(null);
   const [history, setHistory] = useState<TweetProject[]>([DEFAULT_PROJECT]);
   const [historyIndex, setHistoryIndex] = useState(0);
   const isPhone = useSyncExternalStore(subscribeToPhone, () => window.matchMedia(PHONE_QUERY).matches, () => false);
@@ -111,6 +118,23 @@ export default function AppShell() {
     observer.observe(artwork);
     return () => observer.disconnect();
   }, []);
+
+  // On phones the on-screen keyboard covers the page, so size the app to what is actually visible.
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const [visibleHeight, setVisibleHeight] = useState<number | null>(null);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport || !isPhone) return;
+    const update = () => {
+      if (viewport.scale > 1.01) return;
+      const open = window.innerHeight - viewport.height > 150;
+      setKeyboardOpen(open);
+      setVisibleHeight(open ? viewport.height : null);
+      if (open) window.scrollTo(0, 0);
+    };
+    viewport.addEventListener("resize", update);
+    return () => viewport.removeEventListener("resize", update);
+  }, [isPhone]);
 
   const showNotice = useCallback((message: string) => {
     setNotice(message);
@@ -229,16 +253,22 @@ export default function AppShell() {
   }, [saveNow, openExport, undo, redo]);
 
   const updateProject = useCallback((update: (current: TweetProject) => TweetProject) => setProject(update), []);
-  const moveMediaPosition = useCallback((id: string, position: string) => setProject((current) => ({ ...current, media: current.media.map((item) => item.id === id ? { ...item, position } : item) })), []);
-  const editText = () => {
-    setMobileView("editor");
-    window.setTimeout(() => {
-      const field = document.getElementById("post-text");
-      const section = field?.closest("details");
-      if (section) section.open = true;
-      field?.focus();
-      field?.scrollIntoView({ block: "center" });
-    }, 80);
+  const changeMedia = useCallback((id: string, changes: Partial<MediaItem>) => setProject((current) => ({ ...current, media: current.media.map((item) => item.id === id ? { ...item, ...changes } : item) })), []);
+  const showTool = (next: ToolId, focusId?: string) => {
+    // Render first, then focus inside the same tap so iOS still opens the keyboard.
+    flushSync(() => setTool(next));
+    const section = document.querySelector<HTMLDetailsElement>(`details[data-group="${next}"]`);
+    if (section) section.open = true;
+    document.querySelector(".sidebar-scroll")?.scrollTo(0, 0);
+    if (!focusId) return;
+    const field = document.getElementById(focusId);
+    field?.focus({ preventScroll: true });
+    if (field instanceof HTMLTextAreaElement) field.setSelectionRange(field.value.length, field.value.length);
+    field?.scrollIntoView({ block: "center" });
+  };
+  const resetPost = () => {
+    setProject(withBrand({ ...DEFAULT_PROJECT, id: currentProjectId }));
+    showNotice("Post reset. Tap Undo to restore.");
   };
   const canUndo = historyIndex > 0;
   const canRedo = historyIndex < history.length - 1;
@@ -322,28 +352,31 @@ export default function AppShell() {
   const duplicateCurrent = () => saveProjectAs(`${project.title || "Untitled project"} copy`);
   const toggleTheme = () => toggleUiTheme(uiTheme);
   const artworkWidth = project.appearance.postWidth + 80;
-  const fitHeight = !isPhone && canvasHeight && artworkHeight ? canvasHeight / artworkHeight : 1;
+  // Show the whole post; on phones never shrink it so far that it cannot be read or touched.
+  const fitHeight = canvasHeight && artworkHeight ? Math.max(canvasHeight / artworkHeight, isPhone ? 0.4 : 0) : 1;
   const previewScale = (canvasWidth ? Math.min(1, canvasWidth / artworkWidth, fitHeight) : 1) * (previewZoom / 100);
 
   return (
-    <main className="app-shell">
+    <main className={`app-shell ${keyboardOpen ? "keyboard-open" : ""}`} style={visibleHeight ? { height: visibleHeight } : undefined}>
       <header className="topbar">
         <div className="brand-block"><div className="brand-mark" aria-hidden="true"><span>p</span><i /></div><div className="brand-copy"><strong>postcraft</strong><span>Post studio</span></div></div>
         <div className="topbar-divider" />
         <div className="project-name-block"><button className="project-name-button" type="button" onClick={() => openLibrary("projects")} title="Manage projects"><span>{project.title || "Untitled post"}</span><ChevronDown size={14} /></button></div>
-        <div className="topbar-center-actions"><button className="toolbar-button" type="button" onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)"><Undo2 size={16} /><span>Undo</span></button><button className="toolbar-button" type="button" onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)"><Redo2 size={16} /><span>Redo</span></button><span className="toolbar-rule" /><button className="toolbar-button reset-button" type="button" onClick={() => { setProject(withBrand({ ...DEFAULT_PROJECT, id: currentProjectId })); showNotice("Post reset"); }} title="Reset to the starter post"><RotateCcw size={15} /><span>Reset</span></button></div>
+        <div className="topbar-center-actions"><button className="toolbar-button" type="button" onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)"><Undo2 size={16} /><span>Undo</span></button><button className="toolbar-button" type="button" onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)"><Redo2 size={16} /><span>Redo</span></button><span className="toolbar-rule" /><button className="toolbar-button reset-button" type="button" onClick={resetPost} title="Reset to the starter post"><RotateCcw size={15} /><span>Reset</span></button></div>
         <div className="topbar-actions"><span className={`save-state ${saving ? "is-saving" : ""}`}><i />{saving ? "Saving" : "Saved"}</span><button className="theme-toggle" type="button" aria-label={`Switch to ${uiTheme === "dark" ? "light" : "dark"} mode`} onClick={toggleTheme} title={`Switch to ${uiTheme === "dark" ? "light" : "dark"} mode`}>{uiTheme === "dark" ? <Sun size={15} /> : <Moon size={15} />}<span>{uiTheme === "dark" ? "Light mode" : "Dark mode"}</span></button><button className="toolbar-button library-trigger" type="button" aria-label="Open templates" onClick={() => openLibrary("templates")}><Layers3 size={16} /><span>Templates</span></button><button className="toolbar-button projects-trigger" type="button" aria-label="Manage projects" onClick={() => openLibrary("projects")}><Save size={16} /><span>Projects</span></button><button className="primary-button export-button" type="button" aria-label="Export post artwork" onClick={openExport}><ArrowDownToLine size={16} /><span>Export</span></button></div>
       </header>
-      <div className="mobile-actions"><button type="button" onClick={undo} disabled={!canUndo}><Undo2 size={16} />Undo</button><button type="button" onClick={redo} disabled={!canRedo}><Redo2 size={16} />Redo</button><button type="button" onClick={() => { setProject(withBrand({ ...DEFAULT_PROJECT, id: currentProjectId })); showNotice("Post reset. Tap Undo to restore."); }}><RotateCcw size={16} />Reset</button></div>
       <div className="workspace">
-        <div className={`editor-pane ${mobileView === "preview" ? "mobile-hidden" : ""}`} inert={isPhone && mobileView === "preview"}>{isPhone && mobileView === "editor" && <button type="button" className="mini-preview" aria-label="Open full preview" onClick={() => setMobileView("preview")}><span className="mini-preview-art" inert style={{ width: artworkWidth, transform: `translateX(-50%) scale(${300 / artworkWidth})` }}><TweetArtwork project={project} /></span></button>}<EditorSidebar project={project} onProjectChange={updateProject} /></div>
-        <section className={`preview-pane ${mobileView === "editor" ? "mobile-hidden" : ""}`} aria-label="Live post preview" inert={isPhone && mobileView === "editor"}>
+        <div className={`editor-pane ${tool ? "" : "is-closed"}`}>
+          <div className="tool-header"><strong>{TOOLS.find((item) => item.id === tool)?.label}</strong><button type="button" onClick={() => setTool(null)}><Check size={18} /> Done</button></div>
+          <EditorSidebar project={project} activeTool={tool} onProjectChange={updateProject} onReset={resetPost} />
+        </div>
+        <section className="preview-pane" aria-label="Live post preview">
           <div className="preview-toolbar"><div className="preview-heading"><span className="preview-icon"><Eye size={15} /></span><div><strong>Preview</strong></div></div><div className="preview-tools"><div className="zoom-controls"><button type="button" aria-label="Zoom out" title="Zoom out" disabled={previewZoom <= 50} onClick={() => setPreviewZoom((value) => Math.max(50, value - 10))}><Minus size={14} /></button><span>{previewZoom}%</span><button type="button" aria-label="Zoom in" title="Zoom in" disabled={previewZoom >= 150} onClick={() => setPreviewZoom((value) => Math.min(150, value + 10))}><span className="plus-glyph">+</span></button></div><button type="button" className="preview-export-link" onClick={openExport}><Download size={14} /> Export artwork</button></div></div>
-          <div className="preview-canvas-scroll" ref={canvasRef}><div className="artwork-frame" style={{ width: artworkWidth * previewScale, height: artworkHeight * previewScale }}><div className="artwork-measure" ref={artworkRef} style={{ width: artworkWidth, transform: `scale(${previewScale})` }}><TweetArtwork project={project} onMoveMedia={moveMediaPosition} onEditText={editText} /></div></div></div>
+          <div className="preview-canvas-scroll" ref={canvasRef}><div className="artwork-frame" style={{ width: artworkWidth * previewScale, height: artworkHeight * previewScale }}><div className="artwork-measure" ref={artworkRef} style={{ width: artworkWidth, transform: `scale(${previewScale})` }}><TweetArtwork project={project} onChangeMedia={changeMedia} onEditMedia={() => showTool("photo")} onEditText={() => showTool("text", "post-text")} onEditProfile={() => showTool("profile")} /></div></div></div>
           <div className="preview-foot"><span className="shortcut-hint"><Command size={12} /> Ctrl + E to export</span><button type="button" className="duplicate-shortcut" onClick={duplicateCurrent}><Copy size={13} /> Duplicate project</button></div>
         </section>
       </div>
-      <div className="mobile-view-switch"><button type="button" className={mobileView === "editor" ? "active" : ""} onClick={() => setMobileView("editor")}><FilePlus2 size={16} /> Edit post</button><button type="button" className={mobileView === "preview" ? "active" : ""} onClick={() => setMobileView("preview")}><Eye size={16} /> Preview</button></div>
+      <nav className="tool-bar" aria-label="Editing tools">{TOOLS.map(({ id, label, Icon }) => <button key={id} type="button" className={tool === id ? "active" : ""} aria-pressed={tool === id} onClick={() => tool === id ? setTool(null) : showTool(id)}><Icon size={20} />{label}</button>)}</nav>
       {notice && <div className="toast-notice" role="status"><Check size={15} />{notice}<button aria-label="Dismiss message" onClick={() => setNotice("")}><X size={13} /></button></div>}
       {exportOpen && <ExportDialog targetRef={artworkRef} project={project} onClose={() => setExportOpen(false)} />}
       {libraryOpen && <LibraryDialog tab={libraryTab} onTabChange={setLibraryTab} project={project} projects={sortedProjects} templates={templates} currentProjectId={currentProjectId} onClose={() => setLibraryOpen(false)} onApplyTemplate={applyTemplate} onSaveTemplate={saveTemplate} onRenameTemplate={renameTemplate} onDuplicateTemplate={duplicateTemplate} onDeleteTemplate={deleteTemplate} onResetTemplates={resetTemplates} onOpenProject={openProject} onSaveProjectAs={saveProjectAs} onRenameProject={renameProject} onDuplicateProject={duplicateProject} onDeleteProject={deleteProject} onImportProject={importProject} />}

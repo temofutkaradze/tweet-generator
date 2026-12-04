@@ -1,6 +1,6 @@
 /* eslint @next/next/no-img-element: off -- The post renderer keeps uploaded image bytes intact for export. */
 import { BarChart3, Bookmark, Heart, MessageCircle, MoreHorizontal, Repeat2, Share } from "lucide-react";
-import type { CSSProperties, PointerEvent, ReactNode } from "react";
+import { useEffect, useRef, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { compactNumber, type MediaItem, type MetricKey, type TweetProject } from "@/lib/model";
 
 function textWithLinks(text: string, accent: string): ReactNode[] {
@@ -38,7 +38,8 @@ function VerifiedBadge({ color }: { color: string }) {
   );
 }
 
-type MoveMedia = (id: string, position: string) => void;
+type ChangeMedia = (id: string, changes: Partial<MediaItem>) => void;
+type Point = { x: number; y: number };
 
 function toPercent(position: string): [number, number] {
   const named: Record<string, [number, number]> = { center: [50, 50], top: [50, 0], bottom: [50, 100], left: [0, 50], right: [100, 50] };
@@ -47,49 +48,106 @@ function toPercent(position: string): [number, number] {
   return [Number.isFinite(x) ? x : 50, Number.isFinite(y) ? y : 50];
 }
 
-function startDrag(event: PointerEvent<HTMLDivElement>, item: MediaItem, onMove: MoveMedia) {
-  const cell = event.currentTarget;
-  const rect = cell.getBoundingClientRect();
-  const [startX, startY] = toPercent(item.position);
-  const { clientX, clientY, pointerId } = event;
-  const clamp = (value: number) => Math.round(Math.max(0, Math.min(100, value)));
-  cell.setPointerCapture(pointerId);
-  const move = (next: globalThis.PointerEvent) => onMove(item.id, `${clamp(startX - ((next.clientX - clientX) / rect.width) * 100)}% ${clamp(startY - ((next.clientY - clientY) / rect.height) * 100)}%`);
-  const stop = () => {
-    cell.removeEventListener("pointermove", move);
-    cell.removeEventListener("pointerup", stop);
-    cell.removeEventListener("pointercancel", stop);
-  };
-  cell.addEventListener("pointermove", move);
-  cell.addEventListener("pointerup", stop);
-  cell.addEventListener("pointercancel", stop);
-}
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+const middle = (points: Point[]): Point => ({ x: points.reduce((sum, p) => sum + p.x, 0) / points.length, y: points.reduce((sum, p) => sum + p.y, 0) / points.length });
+const spread = (points: Point[]) => points.length > 1 ? Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y) : 0;
 
-function MediaGrid({ media, appearance, onMove }: { media: MediaItem[]; appearance: TweetProject["appearance"]; onMove?: MoveMedia }) {
-  if (!media.length) return null;
-  const items = media.slice(0, 4);
+// One finger (or the mouse) moves the photo, two fingers zoom it, a tap opens the photo tools.
+function MediaCell({ item, onChange, onTap }: { item: MediaItem; onChange?: ChangeMedia; onTap?: () => void }) {
+  const cellRef = useRef<HTMLDivElement>(null);
+  const pointers = useRef(new Map<number, Point>());
+  const start = useRef<{ center: Point; distance: number; item: MediaItem } | null>(null);
+  const moved = useRef(false);
+
+  useEffect(() => {
+    const cell = cellRef.current;
+    if (!cell || !onChange) return;
+    // Stops iOS Safari from zooming the whole page while pinching a photo.
+    const block = (event: Event) => event.preventDefault();
+    cell.addEventListener("gesturestart", block);
+    return () => cell.removeEventListener("gesturestart", block);
+  }, [onChange]);
+
+  const rebase = () => {
+    const points = [...pointers.current.values()];
+    start.current = points.length ? { center: middle(points), distance: spread(points), item } : null;
+  };
+
+  const down = (event: PointerEvent<HTMLDivElement>) => {
+    if (!pointers.current.size) moved.current = false;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    rebase();
+  };
+
+  const move = (event: PointerEvent<HTMLDivElement>) => {
+    const from = start.current;
+    if (!onChange || !from || !pointers.current.has(event.pointerId)) return;
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const points = [...pointers.current.values()];
+    const center = middle(points);
+    const dx = center.x - from.center.x;
+    const dy = center.y - from.center.y;
+    const factor = from.distance && points.length > 1 ? spread(points) / from.distance : 1;
+    if (!moved.current && Math.hypot(dx, dy) < 5 && Math.abs(factor - 1) < 0.03) return;
+    moved.current = true;
+
+    let { fit, zoom } = from.item;
+    // Pinching in past the filled frame shows the whole photo; pinching out fills the frame again.
+    if (fit === "cover" && zoom * factor < 0.85) { fit = "contain"; zoom = 1; }
+    else if (fit === "contain" && factor > 1.15) { fit = "cover"; zoom = 1; }
+    else if (fit === "cover") zoom = Math.round(clamp(zoom * factor, 1, 3) * 100) / 100;
+
+    const rect = event.currentTarget.getBoundingClientRect();
+    const image = event.currentTarget.querySelector("img");
+    let [x, y] = toPercent(from.item.position);
+    if (image?.naturalWidth) {
+      const ratios = [rect.width / image.naturalWidth, rect.height / image.naturalHeight];
+      const scale = (fit === "cover" ? Math.max(...ratios) : Math.min(...ratios)) * zoom;
+      const overflowX = image.naturalWidth * scale - rect.width;
+      const overflowY = image.naturalHeight * scale - rect.height;
+      // The photo follows the finger exactly.
+      if (Math.abs(overflowX) > 1) x = clamp(x - (dx / overflowX) * 100, 0, 100);
+      if (Math.abs(overflowY) > 1) y = clamp(y - (dy / overflowY) * 100, 0, 100);
+    }
+    onChange(item.id, { fit, zoom, position: `${Math.round(x * 10) / 10}% ${Math.round(y * 10) / 10}%` });
+  };
+
+  const up = (event: PointerEvent<HTMLDivElement>) => {
+    if (!pointers.current.delete(event.pointerId)) return;
+    if (!pointers.current.size && !moved.current && event.type === "pointerup") onTap?.();
+    rebase();
+  };
+
+  const handlers = onChange ? { onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: up } : {};
   return (
-    <div className={`media-grid media-grid-${items.length} layout-${appearance.mediaLayout ?? "grid"} ${appearance.mediaNatural && items.length === 1 ? "is-natural" : ""}`} style={{ "--media-height": `${appearance.imageHeight}px`, "--media-radius": `${appearance.imageRadius}px` } as CSSProperties}>
-      {items.map((item) => (
-        <div className={`media-cell ${onMove ? "is-draggable" : ""}`} key={item.id} onPointerDown={onMove ? (event) => startDrag(event, item, onMove) : undefined}>
-          <img
-            src={item.src}
-            alt="Post attachment"
-            draggable={false}
-            decoding="sync"
-            style={{ objectFit: item.fit, objectPosition: item.position, transformOrigin: item.position, transform: item.zoom === 1 ? undefined : `scale(${item.zoom})` }}
-          />
-        </div>
-      ))}
+    <div className={`media-cell ${onChange ? "is-draggable" : ""}`} ref={cellRef} {...handlers}>
+      <img
+        src={item.src}
+        alt="Post attachment"
+        draggable={false}
+        decoding="sync"
+        style={{ objectFit: item.fit, objectPosition: item.position, transformOrigin: item.position, transform: item.zoom === 1 ? undefined : `scale(${item.zoom})` }}
+      />
     </div>
   );
 }
 
-function AuthorLine({ name, handle, verified, badgeColor, time, avatar, avatarSize, compact = false, handleBelow = true, more = true }: {
-  name: string; handle: string; verified: boolean; badgeColor: string; time?: string; avatar?: string; avatarSize: number; compact?: boolean; handleBelow?: boolean; more?: boolean;
+function MediaGrid({ media, appearance, onChange, onTap }: { media: MediaItem[]; appearance: TweetProject["appearance"]; onChange?: ChangeMedia; onTap?: () => void }) {
+  if (!media.length) return null;
+  const items = media.slice(0, 4);
+  return (
+    <div className={`media-grid media-grid-${items.length} layout-${appearance.mediaLayout ?? "grid"} ${appearance.mediaNatural && items.length === 1 ? "is-natural" : ""}`} style={{ "--media-height": `${appearance.imageHeight}px`, "--media-radius": `${appearance.imageRadius}px` } as CSSProperties}>
+      {items.map((item) => <MediaCell key={item.id} item={item} onChange={onChange} onTap={onTap} />)}
+    </div>
+  );
+}
+
+function AuthorLine({ name, handle, verified, badgeColor, time, avatar, avatarSize, compact = false, handleBelow = true, more = true, onClick }: {
+  name: string; handle: string; verified: boolean; badgeColor: string; time?: string; avatar?: string; avatarSize: number; compact?: boolean; handleBelow?: boolean; more?: boolean; onClick?: () => void;
 }) {
   return (
-    <div className="author-line">
+    <div className="author-line" onClick={onClick}>
       <Avatar src={avatar} name={name} size={compact ? 32 : avatarSize} />
       <div className={`author-copy ${handleBelow ? "is-stacked" : ""}`}>
         <div className="author-name-row">
@@ -156,13 +214,13 @@ function Metrics({ project }: { project: TweetProject }) {
   );
 }
 
-type Interactions = { onMoveMedia?: MoveMedia; onEditText?: () => void };
+type Interactions = { onChangeMedia?: ChangeMedia; onEditMedia?: () => void; onEditText?: () => void; onEditProfile?: () => void };
 
-function SinglePost({ project, threadText, onMoveMedia, onEditText }: { project: TweetProject; threadText?: string } & Interactions) {
+function SinglePost({ project, threadText, onChangeMedia, onEditMedia, onEditText, onEditProfile }: { project: TweetProject; threadText?: string } & Interactions) {
   const { appearance, profile, content, postType, metadata } = project;
   const bodyText = threadText ?? content.text;
   const authorInMiddle = content.authorPosition === "middle" && threadText === undefined;
-  const author = <AuthorLine name={profile.name} handle={profile.handle} verified={profile.verified} badgeColor={appearance.badgeColor || profile.badgeColor} avatar={profile.avatar} avatarSize={appearance.avatarSize} handleBelow={profile.handleBelow} more={!appearance.hideFooter} />;
+  const author = <AuthorLine name={profile.name} handle={profile.handle} verified={profile.verified} badgeColor={appearance.badgeColor || profile.badgeColor} avatar={profile.avatar} avatarSize={appearance.avatarSize} handleBelow={profile.handleBelow} more={!appearance.hideFooter} onClick={onEditProfile} />;
   return (
     <article className="tweet-card" style={{
       "--card-bg": appearance.background,
@@ -188,7 +246,7 @@ function SinglePost({ project, threadText, onMoveMedia, onEditText }: { project:
       {bodyText && <div className="tweet-copy" style={{ textAlign: content.align }} onClick={threadText === undefined ? onEditText : undefined}>{textWithLinks(bodyText, appearance.accentColor)}</div>}
       {postType === "quote" && !threadText && <QuotedPost project={project} />}
       {postType === "poll" && !threadText && <Poll project={project} />}
-      {!threadText && <MediaGrid media={project.media} appearance={appearance} onMove={onMoveMedia} />}
+      {!threadText && <MediaGrid media={project.media} appearance={appearance} onChange={onChangeMedia} onTap={onEditMedia} />}
       {authorInMiddle && <div className="author-middle">{author}</div>}
       {threadText === undefined && content.footerText && <div className="tweet-copy" style={{ textAlign: content.align }}>{textWithLinks(content.footerText, appearance.accentColor)}</div>}
       {!appearance.hideFooter && <>
@@ -204,7 +262,7 @@ function SinglePost({ project, threadText, onMoveMedia, onEditText }: { project:
   );
 }
 
-export default function TweetArtwork({ project, className = "", onMoveMedia, onEditText }: { project: TweetProject; className?: string } & Interactions) {
+export default function TweetArtwork({ project, className = "", onChangeMedia, onEditMedia, onEditText, onEditProfile }: { project: TweetProject; className?: string } & Interactions) {
   const { appearance } = project;
   const [ratioWidth, ratioHeight] = (appearance.ratio ?? "auto").split(":").map(Number);
   const minHeight = ratioHeight ? Math.round(((appearance.postWidth + 80) * ratioHeight) / ratioWidth) : undefined;
@@ -218,7 +276,7 @@ export default function TweetArtwork({ project, className = "", onMoveMedia, onE
       <div className="artboard-background" style={backgroundStyle} />
       {appearance.watermark && <img className={`watermark ${appearance.watermarkCorner}`} src={appearance.watermark} alt="" />}
       <div className="tweet-stack">
-        <SinglePost project={project} onMoveMedia={onMoveMedia} onEditText={onEditText} />
+        <SinglePost project={project} onChangeMedia={onChangeMedia} onEditMedia={onEditMedia} onEditText={onEditText} onEditProfile={onEditProfile} />
         {project.postType === "thread" && project.threadPosts.map((text, index) => (
           <div className="thread-followup" key={`thread-${index}`}>
             <div className="thread-connector" />
