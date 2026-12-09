@@ -70,11 +70,19 @@ export default function ExportDialog({ targetRef, project, onClose }: { targetRe
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [cardOnly, setCardOnly] = useState(true);
   const [readyFile, setReadyFile] = useState<File | null>(null);
   const [originalSize, setOriginalSize] = useState({ width: project.appearance.postWidth + 80, height: project.appearance.imageHeight + 240 });
 
+  // "Card only" exports just the post card (and any connected posts) without the canvas around it.
+  const getTarget = () => {
+    const root = targetRef.current?.firstElementChild as HTMLElement | null | undefined;
+    if (!root) return null;
+    return (cardOnly ? root.querySelector<HTMLElement>(".tweet-stack") : null) ?? root;
+  };
+
   useEffect(() => {
-    const target = targetRef.current?.firstElementChild as HTMLElement | null | undefined;
+    const target = getTarget();
     if (!target) return;
     const measure = () => {
       if (target.offsetWidth && target.offsetHeight) setOriginalSize({ width: target.offsetWidth, height: target.offsetHeight });
@@ -83,7 +91,8 @@ export default function ExportDialog({ targetRef, project, onClose }: { targetRe
     const observer = new ResizeObserver(measure);
     observer.observe(target);
     return () => observer.disconnect();
-  }, [targetRef]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [targetRef, cardOnly]);
 
   const canShare = typeof navigator !== "undefined" && typeof navigator.canShare === "function"
     && navigator.canShare({ files: [new File([""], "post.png", { type: "image/png" })] });
@@ -101,7 +110,7 @@ export default function ExportDialog({ targetRef, project, onClose }: { targetRe
   };
 
   const renderExport = async (copy = false, share = false) => {
-    const target = targetRef.current?.firstElementChild as HTMLElement | null | undefined;
+    const target = getTarget();
     if (!target) { setError("The post preview is not ready yet."); return; }
     setBusy(true);
     setError("");
@@ -121,7 +130,7 @@ export default function ExportDialog({ targetRef, project, onClose }: { targetRe
       canvas.height = Math.max(1, Math.round(dimensions.height));
       const context = canvas.getContext("2d");
       if (!context) throw new Error("Your browser could not prepare the export canvas.");
-      context.fillStyle = project.appearance.stageColor || "#eef2f6";
+      context.fillStyle = cardOnly ? project.appearance.background : project.appearance.stageColor || "#eef2f6";
       context.fillRect(0, 0, canvas.width, canvas.height);
       const fit = Math.min(canvas.width / sourceCanvas.width, canvas.height / sourceCanvas.height);
       const drawWidth = sourceCanvas.width * fit;
@@ -169,6 +178,7 @@ export default function ExportDialog({ targetRef, project, onClose }: { targetRe
           <label className="field"><span className="field-label">Aspect ratio</span><select className="select-input" value={aspect} onChange={(event) => setAspect(event.target.value as AspectRatio)}><option value="original">Original artwork</option><option value="1:1">Square · 1:1</option><option value="4:5">Portrait · 4:5</option><option value="9:16">Story · 9:16</option><option value="16:9">Landscape · 16:9</option><option value="custom">Custom dimensions</option></select></label>
           {aspect === "custom" && <div className="custom-dimensions"><label className="field"><span className="field-label">Width (px)</span><input className="text-input" type="number" min={160} max={8000} value={customWidth} onChange={(event) => setCustomWidth(Math.max(160, Math.min(8000, Number(event.target.value) || 160)))} /></label><label className="field"><span className="field-label">Height (px)</span><input className="text-input" type="number" min={160} max={8000} value={customHeight} onChange={(event) => setCustomHeight(Math.max(160, Math.min(8000, Number(event.target.value) || 160)))} /></label></div>}
         </div>
+        <label className="toggle-row"><span>Card only (crop the background)</span><input type="checkbox" checked={cardOnly} onChange={(event) => setCardOnly(event.target.checked)} /><span className="toggle-switch" /></label>
         <div className="quality-row"><label htmlFor="export-quality">Image quality <strong>{quality}%</strong></label><input id="export-quality" type="range" min={60} max={100} value={quality} disabled={format === "png"} onChange={(event) => setQuality(Number(event.target.value))} /><span>{format === "png" ? "PNG uses lossless compression" : "Higher quality creates a larger file"}</span></div>
         <div className="export-size-line"><span>Output size</span><strong>{Math.round(dimensions.width).toLocaleString()} × {Math.round(dimensions.height).toLocaleString()} px</strong></div>
         {error && <div className="inline-error" role="alert">{error}</div>}
