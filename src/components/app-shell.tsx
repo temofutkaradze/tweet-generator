@@ -35,7 +35,7 @@ function normalizeImportedProject(imported: TweetProject): TweetProject {
       ...imported.content,
       align: ["left", "center", "right"].includes(imported.content?.align) ? imported.content.align : DEFAULT_PROJECT.content.align,
     },
-    media: Array.isArray(imported.media) ? imported.media.filter((item) => item && typeof item.id === "string" && typeof item.src === "string").slice(0, 4) : DEFAULT_PROJECT.media,
+    media: Array.isArray(imported.media) ? imported.media.filter((item) => item && typeof item.id === "string" && typeof item.src === "string").slice(0, 12) : DEFAULT_PROJECT.media,
     engagement: {
       ...DEFAULT_PROJECT.engagement,
       ...imported.engagement,

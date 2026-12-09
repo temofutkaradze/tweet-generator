@@ -526,6 +526,7 @@ input[type="range"] { width: 100%; height: 4px; margin: 3px 0; border-radius: 10
 :root[data-ui-theme="dark"] .media-editor-card,
 :root[data-ui-theme="dark"] .export-preview-row,
 :root[data-ui-theme="dark"] .quality-row,
+:root[data-ui-theme="dark"] .export-toggle,
 :root[data-ui-theme="dark"] .library-create-row,
 :root[data-ui-theme="dark"] .current-project-card,
 :root[data-ui-theme="dark"] .empty-library { border-color: var(--ui-border-soft); background: var(--panel-soft); }
@@ -718,3 +719,26 @@ input[type="range"] { width: 100%; height: 4px; margin: 3px 0; border-radius: 10
 .tweet-artboard.is-plain .tweet-card { border-color: transparent; border-radius: 0; box-shadow: none; }
 .reset-section { align-self: flex-start; margin-top: 4px; color: #66737f; }
 @media (max-width: 760px) { .reset-section { min-height: 44px; } }
+
+.export-toggle { margin: 18px 22px 0; min-height: 52px; padding: 9px 12px; border: 1px solid #edf0f2; border-radius: 9px; background: #fbfcfd; }
+.export-toggle-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.export-toggle-text strong { color: #46545f; font-size: 12px; font-weight: 700; }
+.export-toggle-text small { color: #818d97; font-size: 11px; line-height: 1.3; }
+:root[data-ui-theme="dark"] .export-toggle-text strong { color: #e3eaf0; }
+:root[data-ui-theme="dark"] .export-toggle-text small { color: #9aa7b1; }
+.export-toggle + .quality-row { margin-top: 10px; }
+@media (max-width: 760px) { .export-toggle { margin-right: 16px; margin-left: 16px; min-height: 56px; } .export-toggle-text strong { font-size: 14px; } .export-toggle-text small { font-size: 12px; } }
+
+.size-stepper { display: flex; align-items: center; gap: 8px; }
+.size-stepper > span { flex: 1; color: #586673; font-size: 12.5px; font-weight: 600; }
+.size-stepper button { display: inline-flex; min-width: 44px; min-height: 40px; align-items: baseline; justify-content: center; gap: 1px; padding: 0 10px; border: 1px solid #dfe5e9; border-radius: 9px; background: transparent; color: inherit; font-size: 17px; font-weight: 700; }
+.size-stepper button small { font-size: 11px; }
+.size-stepper button:disabled { opacity: .35; }
+.size-stepper output { min-width: 48px; text-align: center; font-size: 13px; font-variant-numeric: tabular-nums; }
+:root[data-ui-theme="dark"] .size-stepper > span { color: #c3cdd5; }
+:root[data-ui-theme="dark"] .size-stepper button { border-color: #34414c; }
+
+/* Many photos: a tidy three-column contact sheet instead of a fixed-height frame. */
+.media-grid.media-grid-many { height: auto; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: auto; }
+.media-grid-many .media-cell { aspect-ratio: 1; }
+.tweet-card.has-ratio .media-grid.media-grid-many { flex: none; min-height: 0; }

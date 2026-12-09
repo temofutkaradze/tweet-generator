@@ -11,6 +11,7 @@ export type ToolId = "text" | "photo" | "profile" | "stats" | "style";
 type UpdateProject = (update: (current: TweetProject) => TweetProject) => void;
 
 const MAX_IMAGE_SIDE = 2048;
+const MAX_MEDIA = 12;
 
 async function fileToDataUrl(file: File): Promise<string> {
   const original = await readAsDataUrl(file);
@@ -119,14 +120,14 @@ export default function EditorSidebar({ project, activeTool, onProjectChange, on
     if (!files.length) return;
     const accepted = files.filter((file) => ["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type));
     if (accepted.length !== files.length) setMediaError("Some files were skipped. Choose PNG, JPG, WebP, or GIF images.");
-    if (project.media.filter((item) => item.id !== "sample-landscape").length + accepted.length > 4) {
-      setMediaError("A post can include up to four images.");
+    if (project.media.filter((item) => item.id !== "sample-landscape").length + accepted.length > MAX_MEDIA) {
+      setMediaError(`A post can include up to ${MAX_MEDIA} images.`);
       return;
     }
     setUploading(true);
     try {
       const newItems = await Promise.all(accepted.map(async (file): Promise<MediaItem> => ({ id: createId("media"), src: await fileToDataUrl(file), fit: "cover", position: "center", zoom: 1 })));
-      onProjectChange((current) => ({ ...current, media: [...current.media.filter((item) => item.id !== "sample-landscape"), ...newItems].slice(0, 4) }));
+      onProjectChange((current) => ({ ...current, media: [...current.media.filter((item) => item.id !== "sample-landscape"), ...newItems].slice(0, MAX_MEDIA) }));
       if (accepted.length === files.length) setMediaError("");
     } catch (error) { setMediaError(error instanceof Error ? error.message : "Image upload failed."); }
     finally { setUploading(false); }
@@ -183,10 +184,16 @@ export default function EditorSidebar({ project, activeTool, onProjectChange, on
           {brandMessage && <span className="field-hint" role="status">{brandMessage}</span>}
         </Section>
 
-        <Section group="text" title="Post content" description="Text and format" defaultOpen onReset={() => onProjectChange((current) => ({ ...current, postType: original.postType, replyContext: original.replyContext, content: { ...original.content }, quote: { ...original.quote }, threadPosts: [...original.threadPosts], poll: JSON.parse(JSON.stringify(original.poll)) }))}>
+        <Section group="text" title="Post content" description="Text and format" defaultOpen onReset={() => onProjectChange((current) => ({ ...current, postType: original.postType, replyContext: original.replyContext, content: { ...original.content }, quote: { ...original.quote }, threadPosts: [...original.threadPosts], poll: JSON.parse(JSON.stringify(original.poll)), appearance: { ...current.appearance, fontSize: original.appearance.fontSize } }))}>
           <Field label="Post type"><select className="select-input" value={project.postType} onChange={(event) => onProjectChange((current) => ({ ...current, postType: event.target.value as TweetProject["postType"] }))}><option value="post">Standard post</option><option value="reply">Reply</option><option value="quote">Quote post</option><option value="thread">Thread</option><option value="poll">Poll</option></select></Field>
           {project.postType === "reply" && <Field label="Replying to"><TextInput value={project.replyContext} onChange={(event) => onProjectChange((current) => ({ ...current, replyContext: event.target.value }))} placeholder="username" /></Field>}
           <Field label="Post text" hint={`${project.content.text.length} characters`}><textarea id="post-text" className="text-area" value={project.content.text} rows={7} placeholder="What’s happening?" onChange={(event) => onProjectChange((current) => ({ ...current, content: { ...current.content, text: event.target.value } }))} /></Field>
+          <div className="size-stepper" role="group" aria-label="Text size">
+            <span>Text size</span>
+            <button type="button" aria-label="Smaller text" disabled={appearance.fontSize <= 12} onClick={() => updateAppearance("fontSize", Math.max(12, appearance.fontSize - 1))}>A<small>−</small></button>
+            <output>{appearance.fontSize} px</output>
+            <button type="button" aria-label="Larger text" disabled={appearance.fontSize >= 40} onClick={() => updateAppearance("fontSize", Math.min(40, appearance.fontSize + 1))}>A<small>+</small></button>
+          </div>
           <Field label="Author position"><select className="select-input" value={project.content.authorPosition ?? "top"} onChange={(event) => onProjectChange((current) => ({ ...current, content: { ...current.content, authorPosition: event.target.value as TweetProject["content"]["authorPosition"] } }))}><option value="top">Above the text (default)</option><option value="middle">Below the text and images</option></select></Field>
           <Field label="Text at the bottom" hint="optional"><textarea className="text-area compact-area" rows={3} value={project.content.footerText ?? ""} placeholder="e.g. Who did it better?" onChange={(event) => onProjectChange((current) => ({ ...current, content: { ...current.content, footerText: event.target.value } }))} /></Field>
           <div className="align-control" role="group" aria-label="Text alignment">
@@ -197,7 +204,7 @@ export default function EditorSidebar({ project, activeTool, onProjectChange, on
           {project.postType === "poll" && <div className="nested-fields"><div className="subsection-heading">Poll results</div>{project.poll.options.map((option, index) => <div className="poll-input-row" key={`option-${index}`}><TextInput value={option.text} placeholder={`Option ${index + 1}`} onChange={(event) => onProjectChange((current) => ({ ...current, poll: { ...current.poll, options: current.poll.options.map((item, itemIndex) => itemIndex === index ? { ...item, text: event.target.value } : item) } }))} /><NumberInput value={option.percent} min={0} max={100} suffix="%" onChange={(percent) => onProjectChange((current) => ({ ...current, poll: { ...current.poll, options: current.poll.options.map((item, itemIndex) => itemIndex === index ? { ...item, percent: Math.min(100, percent) } : item) } }))} />{project.poll.options.length > 2 && <button className="icon-button subtle" type="button" aria-label="Remove poll option" onClick={() => onProjectChange((current) => ({ ...current, poll: { ...current.poll, options: current.poll.options.filter((_, itemIndex) => itemIndex !== index) } }))}><X size={14} /></button>}</div>)}{project.poll.options.length < 4 && <button type="button" className="text-button" onClick={() => onProjectChange((current) => ({ ...current, poll: { ...current.poll, options: [...current.poll.options, { text: "", percent: 0 }] } }))}><Plus size={13} /> Add option</button>}<div className="field-grid"><Field label="Votes"><NumberInput value={project.poll.votes} onChange={(votes) => onProjectChange((current) => ({ ...current, poll: { ...current.poll, votes } }))} /></Field><Field label="Poll status"><TextInput value={project.poll.duration} onChange={(event) => onProjectChange((current) => ({ ...current, poll: { ...current.poll, duration: event.target.value } }))} /></Field></div></div>}
         </Section>
 
-        <Section group="photo" title="Media" description={`${project.media.length} of 4 images`} onReset={() => resetAppearance(["mediaNatural", "mediaLayout"], () => ({ media: original.media.map((item) => ({ ...item })) }))}>
+        <Section group="photo" title="Media" description={`${project.media.length} of ${MAX_MEDIA} images`} onReset={() => resetAppearance(["mediaNatural", "mediaLayout"], () => ({ media: original.media.map((item) => ({ ...item })) }))}>
           <Toggle label="Show a single photo uncropped" checked={Boolean(appearance.mediaNatural)} onChange={(mediaNatural) => onProjectChange((current) => ({ ...current, appearance: { ...current.appearance, mediaNatural } }))} />
           {project.media.length > 1 && <Field label="Photo layout"><select className="select-input" value={appearance.mediaLayout ?? "grid"} onChange={(event) => updateAppearance("mediaLayout", event.target.value)}><option value="grid">Grid</option><option value="row">Side by side</option><option value="column">Stacked</option></select></Field>}
           <span className="field-hint">On the post: drag a photo to move it, pinch with two fingers to zoom.</span>
@@ -214,7 +221,7 @@ export default function EditorSidebar({ project, activeTool, onProjectChange, on
             }).catch((error: unknown) => setMediaError(error instanceof Error ? error.message : "Image upload failed.")).finally(() => setUploading(false));
           }} />
           {project.media.length === 0 ? <button type="button" className="upload-dropzone" onClick={() => mediaInput.current?.click()}><span className="upload-icon"><ImagePlus size={19} /></span><strong>{uploading ? "Adding images…" : "Add images to your post"}</strong><span>PNG, JPG, WebP or GIF · up to 4</span></button> : <div className="media-editor-list">{project.media.map((item, index) => <div className="media-editor-card" key={item.id}><img className="media-thumb" src={item.src} alt={`Post media ${index + 1}`} /><div className="media-controls"><div className="media-controls-top"><strong>Image {index + 1}</strong><div><button className="icon-button subtle" type="button" title="Replace image" onClick={() => { setReplaceTarget(item.id); replaceMediaInput.current?.click(); }} aria-label="Replace image"><Upload size={13} /></button><button className="icon-button subtle" type="button" disabled={index === 0} onClick={() => moveMedia(index, -1)} aria-label="Move image earlier"><ArrowUp size={14} /></button><button className="icon-button subtle" type="button" disabled={index === project.media.length - 1} onClick={() => moveMedia(index, 1)} aria-label="Move image later"><ArrowDown size={14} /></button><button className="icon-button subtle danger-text" type="button" aria-label="Remove image" onClick={() => onProjectChange((current) => ({ ...current, media: current.media.filter((mediaItem) => mediaItem.id !== item.id) }))}><Trash2 size={14} /></button></div></div><div className="media-option-grid"><label><span>Fit</span><select value={item.fit} className="select-input mini-select" onChange={(event) => onProjectChange((current) => ({ ...current, media: current.media.map((mediaItem) => mediaItem.id === item.id ? { ...mediaItem, fit: event.target.value as MediaItem["fit"] } : mediaItem) }))}><option value="cover">Cover</option><option value="contain">Contain</option></select></label><label><span>Crop</span><select value={item.position} className="select-input mini-select" onChange={(event) => onProjectChange((current) => ({ ...current, media: current.media.map((mediaItem) => mediaItem.id === item.id ? { ...mediaItem, position: event.target.value } : mediaItem) }))}><option>center</option><option>top</option><option>bottom</option><option>left</option><option>right</option>{item.position.includes("%") && <option value={item.position}>custom</option>}</select></label></div><label className="media-zoom"><span>Zoom</span><input type="range" min="1" max="3" step="0.05" value={item.zoom} onChange={(event) => onProjectChange((current) => ({ ...current, media: current.media.map((mediaItem) => mediaItem.id === item.id ? { ...mediaItem, zoom: Number(event.target.value) } : mediaItem) }))} /></label></div></div>)}</div>}
-          {project.media.length > 0 && project.media.length < 4 && <button type="button" className="outline-button full-button add-image-button" onClick={() => mediaInput.current?.click()} disabled={uploading}><Plus size={15} /> {uploading ? "Adding images…" : "Add another image"}</button>}
+          {project.media.length > 0 && project.media.length < MAX_MEDIA && <button type="button" className="outline-button full-button add-image-button" onClick={() => mediaInput.current?.click()} disabled={uploading}><Plus size={15} /> {uploading ? "Adding images…" : "Add another image"}</button>}
           {mediaError && <div className="inline-error" role="alert">{mediaError}</div>}
           {project.media.length > 0 && <button type="button" className="text-button danger-text clear-media" onClick={() => onProjectChange((current) => ({ ...current, media: [] }))}><Trash2 size={13} /> Clear all images</button>}
         </Section>
@@ -265,7 +272,7 @@ export default function EditorSidebar({ project, activeTool, onProjectChange, on
 
         <Section group="style" title="Typography" description="Fine adjustments" onReset={() => resetAppearance(["fontFamily", "fontSize", "fontWeight", "lineHeight", "letterSpacing"])}>
           <Field label="Font family"><select className="select-input" value={appearance.fontFamily} onChange={(event) => updateAppearance("fontFamily", event.target.value as TweetProject["appearance"]["fontFamily"])}><option value="system">System sans</option><option value="serif">Editorial serif</option><option value="georgia">Georgia</option><option value="mono">Monospace</option></select></Field>
-          <RangeField label="Font size" value={appearance.fontSize} min={14} max={24} suffix=" px" onChange={(value) => updateAppearance("fontSize", value)} />
+          <RangeField label="Font size" value={appearance.fontSize} min={12} max={40} suffix=" px" onChange={(value) => updateAppearance("fontSize", value)} />
           <RangeField label="Font weight" value={appearance.fontWeight} min={300} max={700} step={100} onChange={(value) => updateAppearance("fontWeight", value)} />
           <RangeField label="Line height" value={Math.round(appearance.lineHeight * 100)} min={110} max={180} suffix="%" onChange={(value) => updateAppearance("lineHeight", value / 100)} />
           <RangeField label="Letter spacing" value={appearance.letterSpacing} min={-1} max={2} step={0.1} suffix=" px" onChange={(value) => updateAppearance("letterSpacing", value)} />

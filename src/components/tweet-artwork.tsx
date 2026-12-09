@@ -135,9 +135,10 @@ function MediaCell({ item, onChange, onTap }: { item: MediaItem; onChange?: Chan
 
 function MediaGrid({ media, appearance, onChange, onTap }: { media: MediaItem[]; appearance: TweetProject["appearance"]; onChange?: ChangeMedia; onTap?: () => void }) {
   if (!media.length) return null;
-  const items = media.slice(0, 4);
+  const items = media.slice(0, 12);
+  const many = items.length > 4;
   return (
-    <div className={`media-grid media-grid-${items.length} layout-${appearance.mediaLayout ?? "grid"} ${appearance.mediaNatural && items.length === 1 ? "is-natural" : ""}`} style={{ "--media-height": `${appearance.imageHeight}px`, "--media-radius": `${appearance.imageRadius}px` } as CSSProperties}>
+    <div className={many ? "media-grid media-grid-many" : `media-grid media-grid-${items.length} layout-${appearance.mediaLayout ?? "grid"} ${appearance.mediaNatural && items.length === 1 ? "is-natural" : ""}`} style={{ "--media-height": `${appearance.imageHeight}px`, "--media-radius": `${appearance.imageRadius}px` } as CSSProperties}>
       {items.map((item) => <MediaCell key={item.id} item={item} onChange={onChange} onTap={onTap} />)}
     </div>
   );
