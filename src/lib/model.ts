@@ -67,6 +67,7 @@ export interface TweetProject {
     format: "phone" | "desktop";
     ratio: "auto" | "4:5" | "1:1" | "9:16";
     hideFooter: boolean;
+    plain: boolean;
     mediaNatural: boolean;
     mediaLayout: "grid" | "row" | "column";
     watermark: string;
@@ -120,6 +121,7 @@ const lightAppearance: TweetProject["appearance"] = {
   format: "phone",
   ratio: "auto",
   hideFooter: false,
+  plain: false,
   mediaNatural: false,
   mediaLayout: "grid",
   watermark: "",

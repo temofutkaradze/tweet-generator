@@ -218,11 +218,14 @@ type Interactions = { onChangeMedia?: ChangeMedia; onEditMedia?: () => void; onE
 
 function SinglePost({ project, threadText, onChangeMedia, onEditMedia, onEditText, onEditProfile }: { project: TweetProject; threadText?: string } & Interactions) {
   const { appearance, profile, content, postType, metadata } = project;
+  const [ratioWidth, ratioHeight] = (appearance.ratio ?? "auto").split(":").map(Number);
+  const cardMinHeight = ratioHeight && threadText === undefined && postType !== "thread" ? Math.round((appearance.postWidth * ratioHeight) / ratioWidth) : undefined;
   const bodyText = threadText ?? content.text;
   const authorInMiddle = content.authorPosition === "middle" && threadText === undefined;
   const author = <AuthorLine name={profile.name} handle={profile.handle} verified={profile.verified} badgeColor={appearance.badgeColor || profile.badgeColor} avatar={profile.avatar} avatarSize={appearance.avatarSize} handleBelow={profile.handleBelow} more={!appearance.hideFooter} onClick={onEditProfile} />;
   return (
-    <article className="tweet-card" style={{
+    <article className={`tweet-card ${cardMinHeight ? "has-ratio" : ""}`} style={{
+      minHeight: cardMinHeight,
       "--card-bg": appearance.background,
       "--card-text": appearance.textColor,
       "--card-muted": appearance.secondaryColor,
@@ -264,16 +267,14 @@ function SinglePost({ project, threadText, onChangeMedia, onEditMedia, onEditTex
 
 export default function TweetArtwork({ project, className = "", onChangeMedia, onEditMedia, onEditText, onEditProfile }: { project: TweetProject; className?: string } & Interactions) {
   const { appearance } = project;
-  const [ratioWidth, ratioHeight] = (appearance.ratio ?? "auto").split(":").map(Number);
-  const minHeight = ratioHeight ? Math.round(((appearance.postWidth + 80) * ratioHeight) / ratioWidth) : undefined;
   const backgroundStyle: CSSProperties = appearance.stageType === "gradient"
     ? { background: appearance.stageGradient }
     : appearance.stageType === "image" && appearance.stageImage
       ? { backgroundImage: `url("${appearance.stageImage}")`, backgroundPosition: appearance.stagePosition, backgroundSize: "cover" }
       : { background: appearance.stageColor };
   return (
-    <div className={`tweet-artboard ${className}`} style={{ "--artboard-width": `${appearance.postWidth + 80}px`, "--stage-opacity": appearance.stageOpacity / 100, minHeight } as CSSProperties}>
-      <div className="artboard-background" style={backgroundStyle} />
+    <div className={`tweet-artboard ${appearance.plain ? "is-plain" : ""} ${className}`} style={{ "--artboard-width": `${appearance.postWidth + 80}px`, "--stage-opacity": appearance.stageOpacity / 100 } as CSSProperties}>
+      <div className="artboard-background" style={appearance.plain ? { background: appearance.background } : backgroundStyle} />
       {appearance.watermark && <img className={`watermark ${appearance.watermarkCorner}`} src={appearance.watermark} alt="" />}
       <div className="tweet-stack">
         <SinglePost project={project} onChangeMedia={onChangeMedia} onEditMedia={onEditMedia} onEditText={onEditText} onEditProfile={onEditProfile} />
