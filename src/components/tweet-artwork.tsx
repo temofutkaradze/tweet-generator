@@ -257,10 +257,12 @@ function SinglePost({ project, threadText, onChangeMedia, onEditMedia, onEditTex
       <div className="tweet-timestamp">
         {[metadata.showTime && metadata.time, metadata.showDate && metadata.date, metadata.showSource && metadata.source, metadata.showLocation && metadata.location]
           .filter(Boolean).map((item, index) => <span key={`${item}-${index}`}>{index > 0 && <span className="post-dot">·</span>}{item}</span>)}
-        {project.engagement.visible.views && <span className="views-inline"><b>{compactNumber(project.engagement.views, project.engagement.numberFormat)}</b> Views</span>}
+        {project.engagement.show !== false && project.engagement.visible.views && <span className="views-inline"><b>{compactNumber(project.engagement.views, project.engagement.numberFormat)}</b> Views</span>}
       </div>
+      {project.engagement.show !== false && <>
       <div className="tweet-divider" />
       <Metrics project={project} />
+      </>}
       </>}
     </article>
   );

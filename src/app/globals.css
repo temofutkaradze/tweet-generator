@@ -742,3 +742,4 @@ input[type="range"] { width: 100%; height: 4px; margin: 3px 0; border-radius: 10
 .media-grid.media-grid-many { height: auto; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: auto; }
 .media-grid-many .media-cell { aspect-ratio: 1; }
 .tweet-card.has-ratio .media-grid.media-grid-many { flex: none; min-height: 0; }
+.metric-editor-list.is-off { opacity: .4; pointer-events: none; }

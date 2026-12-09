@@ -227,7 +227,8 @@ export default function EditorSidebar({ project, activeTool, onProjectChange, on
         </Section>
 
         <Section group="stats" title="Engagement" description="Post activity" onReset={() => onProjectChange((current) => ({ ...current, engagement: { ...original.engagement, visible: { ...original.engagement.visible } } }))}>
-          <div className="metric-editor-list">
+          <Toggle label="Show all stats" checked={engagement.show !== false} onChange={(show) => onProjectChange((current) => ({ ...current, engagement: { ...current.engagement, show } }))} />
+          <div className={`metric-editor-list ${engagement.show === false ? "is-off" : ""}`} aria-disabled={engagement.show === false}>
             <MetricField label="Replies" metric="replies" project={project} update={onProjectChange} />
             <MetricField label="Reposts" metric="reposts" project={project} update={onProjectChange} />
             <MetricField label="Likes" metric="likes" project={project} update={onProjectChange} />

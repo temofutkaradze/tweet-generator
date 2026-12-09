@@ -36,6 +36,7 @@ export interface TweetProject {
     likes: number;
     views: number;
     bookmarks: number;
+    show: boolean;
     visible: Record<MetricKey, boolean>;
     numberFormat: "compact" | "full";
   };
@@ -179,6 +180,7 @@ export const DEFAULT_PROJECT: TweetProject = {
     likes: 3270,
     views: 128400,
     bookmarks: 96,
+    show: true,
     visible: { replies: true, reposts: true, likes: true, views: true, bookmarks: false },
     numberFormat: "compact",
   },
