@@ -137,8 +137,10 @@ function MediaGrid({ media, appearance, onChange, onTap }: { media: MediaItem[];
   if (!media.length) return null;
   const items = media.slice(0, 12);
   const many = items.length > 4;
+  const [ratioW, ratioH] = (appearance.mediaRatio ?? "auto").split(":").map(Number);
+  const shaped = Boolean(ratioH) && !(appearance.mediaNatural && items.length === 1);
   return (
-    <div className={many ? "media-grid media-grid-many" : `media-grid media-grid-${items.length} layout-${appearance.mediaLayout ?? "grid"} ${appearance.mediaNatural && items.length === 1 ? "is-natural" : ""}`} style={{ "--media-height": `${appearance.imageHeight}px`, "--media-radius": `${appearance.imageRadius}px` } as CSSProperties}>
+    <div className={`media-grid ${many ? "media-grid-many" : `media-grid-${items.length} layout-${appearance.mediaLayout ?? "grid"}`} ${appearance.mediaNatural && items.length === 1 ? "is-natural" : ""} ${shaped ? "has-media-ratio" : ""}`} style={{ "--media-height": `${appearance.imageHeight}px`, "--media-radius": `${appearance.imageRadius}px`, "--media-ratio": `${ratioW} / ${ratioH}` } as CSSProperties}>
       {items.map((item) => <MediaCell key={item.id} item={item} onChange={onChange} onTap={onTap} />)}
     </div>
   );

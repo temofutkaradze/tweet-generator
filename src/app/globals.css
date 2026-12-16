@@ -743,3 +743,9 @@ input[type="range"] { width: 100%; height: 4px; margin: 3px 0; border-radius: 10
 .media-grid-many .media-cell { aspect-ratio: 1; }
 .tweet-card.has-ratio .media-grid.media-grid-many { flex: none; min-height: 0; }
 .metric-editor-list.is-off { opacity: .4; pointer-events: none; }
+
+/* Photo shape: the whole photo area follows the chosen proportions. */
+.media-grid.has-media-ratio { height: auto; aspect-ratio: var(--media-ratio); }
+.tweet-card.has-ratio .media-grid.has-media-ratio { flex: none; min-height: 0; }
+.media-grid-many.has-media-ratio { aspect-ratio: auto; }
+.media-grid-many.has-media-ratio .media-cell { aspect-ratio: var(--media-ratio); }
