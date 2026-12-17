@@ -163,6 +163,7 @@ function MediaGrid({ media, appearance, cardFixed, onChange, onTap }: { media: M
     shaped ? "has-media-ratio" : "",
     custom ? "has-media-custom" : "",
     cardFixed ? "in-fixed-card" : "",
+    cardFixed && many && items.length > 6 ? "cols-4" : "",
   ].filter(Boolean).join(" ");
   return (
     <div className={classes} style={{ "--media-height": `${appearance.imageHeight}px`, "--media-radius": `${appearance.imageRadius}px`, "--media-width": `${widthPercent}%`, "--media-ratio": areaRatio, "--media-cell-ratio": shaped ? `${ratioW} / ${ratioH}` : undefined, "--media-max-height": maxHeight ? `${maxHeight}px` : undefined } as CSSProperties}>

@@ -369,7 +369,7 @@ export default function AppShell() {
       <div className="workspace">
         <div className={`editor-pane ${tool ? "" : "is-closed"}`}>
           <div className="tool-header"><strong>{TOOLS.find((item) => item.id === tool)?.label}</strong><button type="button" onClick={() => setTool(null)}><Check size={18} /> Done</button></div>
-          <EditorSidebar project={project} activeTool={tool} onProjectChange={updateProject} onReset={resetPost} />
+          <EditorSidebar project={project} activeTool={tool} isPhone={isPhone} onProjectChange={updateProject} onReset={resetPost} />
         </div>
         <section className="preview-pane" aria-label="Live post preview">
           <div className="preview-toolbar"><div className="preview-heading"><span className="preview-icon"><Eye size={15} /></span><div><strong>Preview</strong></div></div><div className="preview-tools"><div className="zoom-controls"><button type="button" aria-label="Zoom out" title="Zoom out" disabled={previewZoom <= 50} onClick={() => setPreviewZoom((value) => Math.max(50, value - 10))}><Minus size={14} /></button><span>{previewZoom}%</span><button type="button" aria-label="Zoom in" title="Zoom in" disabled={previewZoom >= 150} onClick={() => setPreviewZoom((value) => Math.min(150, value + 10))}><span className="plus-glyph">+</span></button></div><button type="button" className="preview-export-link" onClick={openExport}><Download size={14} /> Export artwork</button></div></div>

@@ -1,7 +1,7 @@
 /* eslint @next/next/no-img-element: off -- Local uploads are rendered at their original resolution for export. */
 "use client";
 
-import { useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { createContext, useContext, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, ImagePlus, Plus, Trash2, Upload, X, RotateCcw } from "lucide-react";
 import { saveBrand } from "@/lib/brand";
 import { createId, type MediaItem, type MetricKey, type TweetProject, DEFAULT_PROJECT } from "@/lib/model";
@@ -64,9 +64,14 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
   return <Field label={label} className="color-field"><div className="color-input-wrap"><input type="color" value={value.startsWith("#") && /^#[\da-f]{6}$/i.test(value) ? value : "#1d9bf0"} onChange={(event) => onChange(event.target.value)} aria-label={`${label} color`} /><input className="text-input" value={value} onChange={(event) => onChange(event.target.value)} /></div></Field>;
 }
 
+const PhoneContext = createContext(false);
+
 function Section({ group, title, description, defaultOpen = false, onReset, children }: { group: ToolId; title: string; description: string; defaultOpen?: boolean; onReset?: () => void; children: ReactNode }) {
+  const phone = useContext(PhoneContext);
+  // Opening one section closes the others of its group. On a laptop only the main text section starts open, so the panel stays short.
+  const startsOpen = phone ? defaultOpen : defaultOpen && group === "text";
   return (
-    <details className="editor-section" data-group={group} open={defaultOpen}>
+    <details className="editor-section" data-group={group} name={`section-${group}`} open={startsOpen}>
       <summary><span className="section-name">{title}<span>{description}</span></span><span className="section-chevron" /></summary>
       <div className="section-content">{children}{onReset && <button type="button" className="text-button reset-section" onClick={onReset}><RotateCcw size={13} /> Reset to original</button>}</div>
     </details>
@@ -86,7 +91,7 @@ function MetricField({ label, metric, project, update }: { label: string; metric
   );
 }
 
-export default function EditorSidebar({ project, activeTool, onProjectChange, onReset }: { project: TweetProject; activeTool: ToolId | null; onProjectChange: UpdateProject; onReset: () => void }) {
+export default function EditorSidebar({ project, activeTool, isPhone = false, onProjectChange, onReset }: { project: TweetProject; activeTool: ToolId | null; isPhone?: boolean; onProjectChange: UpdateProject; onReset: () => void }) {
   const avatarInput = useRef<HTMLInputElement>(null);
   const mediaInput = useRef<HTMLInputElement>(null);
   const replaceMediaInput = useRef<HTMLInputElement>(null);
@@ -150,6 +155,7 @@ export default function EditorSidebar({ project, activeTool, onProjectChange, on
   });
 
   return (
+    <PhoneContext.Provider value={isPhone}>
     <aside className="editor-sidebar" data-active={activeTool ?? undefined}>
       <div className="sidebar-scroll">
         <Section group="style" title="Size and format" description="Shape of the image" defaultOpen onReset={() => resetAppearance(["format", "ratio", "hideFooter", "plain", "postWidth"])}>
@@ -185,8 +191,6 @@ export default function EditorSidebar({ project, activeTool, onProjectChange, on
         </Section>
 
         <Section group="text" title="Post content" description="Text and format" defaultOpen onReset={() => onProjectChange((current) => ({ ...current, postType: original.postType, replyContext: original.replyContext, content: { ...original.content }, quote: { ...original.quote }, threadPosts: [...original.threadPosts], poll: JSON.parse(JSON.stringify(original.poll)), appearance: { ...current.appearance, fontSize: original.appearance.fontSize } }))}>
-          <Field label="Post type"><select className="select-input" value={project.postType} onChange={(event) => onProjectChange((current) => ({ ...current, postType: event.target.value as TweetProject["postType"] }))}><option value="post">Standard post</option><option value="reply">Reply</option><option value="quote">Quote post</option><option value="thread">Thread</option><option value="poll">Poll</option></select></Field>
-          {project.postType === "reply" && <Field label="Replying to"><TextInput value={project.replyContext} onChange={(event) => onProjectChange((current) => ({ ...current, replyContext: event.target.value }))} placeholder="username" /></Field>}
           <Field label="Post text" hint={`${project.content.text.length} characters`}><textarea id="post-text" className="text-area" value={project.content.text} rows={7} placeholder="What’s happening?" onChange={(event) => onProjectChange((current) => ({ ...current, content: { ...current.content, text: event.target.value } }))} /></Field>
           <div className="size-stepper" role="group" aria-label="Text size">
             <span>Text size</span>
@@ -194,6 +198,8 @@ export default function EditorSidebar({ project, activeTool, onProjectChange, on
             <output>{appearance.fontSize} px</output>
             <button type="button" aria-label="Larger text" disabled={appearance.fontSize >= 40} onClick={() => updateAppearance("fontSize", Math.min(40, appearance.fontSize + 1))}>A<small>+</small></button>
           </div>
+          <Field label="Post type"><select className="select-input" value={project.postType} onChange={(event) => onProjectChange((current) => ({ ...current, postType: event.target.value as TweetProject["postType"] }))}><option value="post">Standard post</option><option value="reply">Reply</option><option value="quote">Quote post</option><option value="thread">Thread</option><option value="poll">Poll</option></select></Field>
+          {project.postType === "reply" && <Field label="Replying to"><TextInput value={project.replyContext} onChange={(event) => onProjectChange((current) => ({ ...current, replyContext: event.target.value }))} placeholder="username" /></Field>}
           <Field label="Author position"><select className="select-input" value={project.content.authorPosition ?? "top"} onChange={(event) => onProjectChange((current) => ({ ...current, content: { ...current.content, authorPosition: event.target.value as TweetProject["content"]["authorPosition"] } }))}><option value="top">Above the text (default)</option><option value="middle">Below the text and images</option></select></Field>
           <Field label="Text at the bottom" hint="optional"><textarea className="text-area compact-area" rows={3} value={project.content.footerText ?? ""} placeholder="e.g. Who did it better?" onChange={(event) => onProjectChange((current) => ({ ...current, content: { ...current.content, footerText: event.target.value } }))} /></Field>
           <div className="align-control" role="group" aria-label="Text alignment">
@@ -205,13 +211,6 @@ export default function EditorSidebar({ project, activeTool, onProjectChange, on
         </Section>
 
         <Section group="photo" title="Media" description={`${project.media.length} of ${MAX_MEDIA} images`} onReset={() => resetAppearance(["mediaNatural", "mediaLayout", "mediaRatio", "mediaWidth", "imageHeight"], () => ({ media: original.media.map((item) => ({ ...item })) }))}>
-          <Field label="Photo shape"><select className="select-input" value={appearance.mediaRatio ?? "auto"} onChange={(event) => updateAppearance("mediaRatio", event.target.value)}><option value="auto">Automatic (fills the space)</option><option value="custom">Custom (set width and height)</option><option value="16:9">Wide 16:9</option><option value="4:3">Landscape 4:3</option><option value="1:1">Square 1:1</option><option value="4:5">Portrait 4:5</option><option value="9:16">Tall 9:16</option></select></Field>
-          <RangeField label="Frame width" value={appearance.mediaWidth ?? 100} min={30} max={100} step={5} suffix="%" onChange={(value) => updateAppearance("mediaWidth", value)} />
-          {(appearance.mediaRatio ?? "auto") === "custom" && <RangeField label="Frame height" value={appearance.imageHeight} min={120} max={800} step={10} suffix=" px" onChange={(value) => updateAppearance("imageHeight", value)} />}
-          <span className="field-hint">{["auto", "custom"].includes(appearance.mediaRatio ?? "auto") ? "Each photo shares the frame. With a fixed Post size the photos fill the space that is left." : "The shape applies to every photo, so two 9:16 photos sit side by side as two 9:16 photos. With a fixed Post size they shrink to fit the card."}</span>
-          <Toggle label="Show a single photo uncropped" checked={Boolean(appearance.mediaNatural)} onChange={(mediaNatural) => onProjectChange((current) => ({ ...current, appearance: { ...current.appearance, mediaNatural } }))} />
-          {project.media.length > 1 && <Field label="Photo layout"><select className="select-input" value={appearance.mediaLayout ?? "grid"} onChange={(event) => updateAppearance("mediaLayout", event.target.value)}><option value="grid">Grid</option><option value="row">Side by side</option><option value="column">Stacked</option></select></Field>}
-          <span className="field-hint">On the post: drag a photo to move it, pinch with two fingers to zoom.</span>
           <input ref={mediaInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden onChange={(event) => void addMedia(event)} />
           <input ref={replaceMediaInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={(event) => {
             const file = event.target.files?.[0];
@@ -226,6 +225,13 @@ export default function EditorSidebar({ project, activeTool, onProjectChange, on
           }} />
           {project.media.length === 0 ? <button type="button" className="upload-dropzone" onClick={() => mediaInput.current?.click()}><span className="upload-icon"><ImagePlus size={19} /></span><strong>{uploading ? "Adding images…" : "Add images to your post"}</strong><span>PNG, JPG, WebP or GIF · up to 12</span></button> : <div className="media-editor-list">{project.media.map((item, index) => <div className="media-editor-card" key={item.id}><img className="media-thumb" src={item.src} alt={`Post media ${index + 1}`} /><div className="media-controls"><div className="media-controls-top"><strong>Image {index + 1}</strong><div><button className="icon-button subtle" type="button" title="Replace image" onClick={() => { setReplaceTarget(item.id); replaceMediaInput.current?.click(); }} aria-label="Replace image"><Upload size={13} /></button><button className="icon-button subtle" type="button" disabled={index === 0} onClick={() => moveMedia(index, -1)} aria-label="Move image earlier"><ArrowUp size={14} /></button><button className="icon-button subtle" type="button" disabled={index === project.media.length - 1} onClick={() => moveMedia(index, 1)} aria-label="Move image later"><ArrowDown size={14} /></button><button className="icon-button subtle danger-text" type="button" aria-label="Remove image" onClick={() => onProjectChange((current) => ({ ...current, media: current.media.filter((mediaItem) => mediaItem.id !== item.id) }))}><Trash2 size={14} /></button></div></div><div className="media-option-grid"><label><span>Fit</span><select value={item.fit} className="select-input mini-select" onChange={(event) => onProjectChange((current) => ({ ...current, media: current.media.map((mediaItem) => mediaItem.id === item.id ? { ...mediaItem, fit: event.target.value as MediaItem["fit"] } : mediaItem) }))}><option value="cover">Cover</option><option value="contain">Contain</option></select></label><label><span>Crop</span><select value={item.position} className="select-input mini-select" onChange={(event) => onProjectChange((current) => ({ ...current, media: current.media.map((mediaItem) => mediaItem.id === item.id ? { ...mediaItem, position: event.target.value } : mediaItem) }))}><option>center</option><option>top</option><option>bottom</option><option>left</option><option>right</option>{item.position.includes("%") && <option value={item.position}>custom</option>}</select></label></div><label className="media-zoom"><span>Zoom</span><input type="range" min="1" max="3" step="0.05" value={item.zoom} onChange={(event) => onProjectChange((current) => ({ ...current, media: current.media.map((mediaItem) => mediaItem.id === item.id ? { ...mediaItem, zoom: Number(event.target.value) } : mediaItem) }))} /></label></div></div>)}</div>}
           {project.media.length > 0 && project.media.length < MAX_MEDIA && <button type="button" className="outline-button full-button add-image-button" onClick={() => mediaInput.current?.click()} disabled={uploading}><Plus size={15} /> {uploading ? "Adding images…" : "Add another image"}</button>}
+          <Field label="Photo shape"><select className="select-input" value={appearance.mediaRatio ?? "auto"} onChange={(event) => updateAppearance("mediaRatio", event.target.value)}><option value="auto">Automatic (fills the space)</option><option value="custom">Custom (set width and height)</option><option value="16:9">Wide 16:9</option><option value="4:3">Landscape 4:3</option><option value="1:1">Square 1:1</option><option value="4:5">Portrait 4:5</option><option value="9:16">Tall 9:16</option></select></Field>
+          <RangeField label="Frame width" value={appearance.mediaWidth ?? 100} min={30} max={100} step={5} suffix="%" onChange={(value) => updateAppearance("mediaWidth", value)} />
+          {(appearance.mediaRatio ?? "auto") === "custom" && <RangeField label="Frame height" value={appearance.imageHeight} min={120} max={800} step={10} suffix=" px" onChange={(value) => updateAppearance("imageHeight", value)} />}
+          <span className="field-hint">{["auto", "custom"].includes(appearance.mediaRatio ?? "auto") ? "Each photo shares the frame. With a fixed Post size the photos fill the space that is left." : "The shape applies to every photo, so two 9:16 photos sit side by side as two 9:16 photos. With a fixed Post size they shrink to fit the card."}</span>
+          <Toggle label="Show a single photo uncropped" checked={Boolean(appearance.mediaNatural)} onChange={(mediaNatural) => onProjectChange((current) => ({ ...current, appearance: { ...current.appearance, mediaNatural } }))} />
+          {project.media.length > 1 && <Field label="Photo layout"><select className="select-input" value={appearance.mediaLayout ?? "grid"} onChange={(event) => updateAppearance("mediaLayout", event.target.value)}><option value="grid">Grid</option><option value="row">Side by side</option><option value="column">Stacked</option></select></Field>}
+          <span className="field-hint">On the post: drag a photo to move it, pinch with two fingers to zoom.</span>
           {mediaError && <div className="inline-error" role="alert">{mediaError}</div>}
           {project.media.length > 0 && <button type="button" className="text-button danger-text clear-media" onClick={() => onProjectChange((current) => ({ ...current, media: [] }))}><Trash2 size={13} /> Clear all images</button>}
         </Section>
@@ -285,5 +291,6 @@ export default function EditorSidebar({ project, activeTool, onProjectChange, on
         <div className="phone-reset" data-group="style"><button type="button" className="outline-button full-button" onClick={onReset}>Start over</button></div>
       </div>
     </aside>
+    </PhoneContext.Provider>
   );
 }
