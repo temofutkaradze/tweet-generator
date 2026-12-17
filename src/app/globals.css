@@ -713,7 +713,6 @@ input[type="range"] { width: 100%; height: 4px; margin: 3px 0; border-radius: 10
 
 /* Image size applies to the post card; the canvas grows around it. */
 .tweet-card.has-ratio { display: flex; flex-direction: column; }
-.tweet-card.has-ratio .media-grid:not(.is-natural) { flex: 1 0 auto; height: auto; min-height: var(--media-height, 320px); }
 .tweet-card.has-ratio .tweet-timestamp { margin-top: auto; padding-top: var(--card-gap, 12px); }
 /* No card, no canvas: just the post on its own background. */
 .tweet-artboard.is-plain .tweet-card { border-color: transparent; border-radius: 0; box-shadow: none; }
@@ -741,11 +740,16 @@ input[type="range"] { width: 100%; height: 4px; margin: 3px 0; border-radius: 10
 /* Many photos: a tidy three-column contact sheet instead of a fixed-height frame. */
 .media-grid.media-grid-many { height: auto; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: auto; }
 .media-grid-many .media-cell { aspect-ratio: 1; }
-.tweet-card.has-ratio .media-grid.media-grid-many { flex: none; min-height: 0; }
 .metric-editor-list.is-off { opacity: .4; pointer-events: none; }
 
-/* Photo shape: the whole photo area follows the chosen proportions. */
+/* Photo shape: every photo gets the chosen proportions; the area is built from the photos' layout. */
+.media-grid { width: var(--media-width, 100%); }
 .media-grid.has-media-ratio { height: auto; aspect-ratio: var(--media-ratio); }
-.tweet-card.has-ratio .media-grid.has-media-ratio { flex: none; min-height: 0; }
 .media-grid-many.has-media-ratio { aspect-ratio: auto; }
-.media-grid-many.has-media-ratio .media-cell { aspect-ratio: var(--media-ratio); }
+.media-grid-many.has-media-ratio .media-cell { aspect-ratio: var(--media-cell-ratio); }
+.media-grid.has-media-custom { height: var(--media-height, 320px); }
+
+/* Fixed post size (4:5, 9:16...): photos never push the card past its proportions. They take the space that is left, up to the chosen shape. */
+.tweet-card.has-ratio .media-grid:not(.is-natural):not(.media-grid-many) { flex: 1 1 0; height: auto; aspect-ratio: auto; min-height: 96px; max-height: var(--media-max-height, none); }
+.tweet-card.has-ratio .media-grid.media-grid-many { flex: 1 1 0; height: auto; min-height: 96px; grid-template-rows: none; grid-auto-rows: minmax(0, 1fr); }
+.tweet-card.has-ratio .media-grid.media-grid-many .media-cell { aspect-ratio: auto; }

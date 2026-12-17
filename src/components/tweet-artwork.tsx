@@ -133,14 +133,39 @@ function MediaCell({ item, onChange, onTap }: { item: MediaItem; onChange?: Chan
   );
 }
 
-function MediaGrid({ media, appearance, onChange, onTap }: { media: MediaItem[]; appearance: TweetProject["appearance"]; onChange?: ChangeMedia; onTap?: () => void }) {
+function mediaGridShape(count: number, layout: TweetProject["appearance"]["mediaLayout"]) {
+  if (layout === "row") return { cols: count, rows: 1 };
+  if (layout === "column") return { cols: 1, rows: count };
+  if (count === 1) return { cols: 1, rows: 1 };
+  if (count === 2) return { cols: 2, rows: 1 };
+  return { cols: 2, rows: 2 };
+}
+
+/** Photo shape describes ONE photo; the area is built from the photos' layout so two 9:16 photos sit side by side as two 9:16 photos. */
+function MediaGrid({ media, appearance, cardFixed, onChange, onTap }: { media: MediaItem[]; appearance: TweetProject["appearance"]; cardFixed?: boolean; onChange?: ChangeMedia; onTap?: () => void }) {
   if (!media.length) return null;
   const items = media.slice(0, 12);
   const many = items.length > 4;
+  const natural = Boolean(appearance.mediaNatural) && items.length === 1;
   const [ratioW, ratioH] = (appearance.mediaRatio ?? "auto").split(":").map(Number);
-  const shaped = Boolean(ratioH) && !(appearance.mediaNatural && items.length === 1);
+  const custom = appearance.mediaRatio === "custom";
+  const shaped = Boolean(ratioH) && !natural;
+  const { cols, rows } = many ? { cols: 3, rows: Math.ceil(items.length / 3) } : mediaGridShape(items.length, appearance.mediaLayout ?? "grid");
+  const widthPercent = Math.min(100, Math.max(30, appearance.mediaWidth ?? 100));
+  const innerWidth = (appearance.postWidth - appearance.padding * 2) * (widthPercent / 100);
+  // In a fixed-size post the photos may never push the card past its proportions: they get at most the shape's height and shrink to the space that is left.
+  const maxHeight = shaped ? Math.round(innerWidth * (rows * ratioH) / (cols * ratioW)) : custom ? appearance.imageHeight : undefined;
+  const areaRatio = shaped ? `${cols * ratioW} / ${rows * ratioH}` : undefined;
+  const classes = [
+    "media-grid",
+    many ? "media-grid-many" : `media-grid-${items.length} layout-${appearance.mediaLayout ?? "grid"}`,
+    natural ? "is-natural" : "",
+    shaped ? "has-media-ratio" : "",
+    custom ? "has-media-custom" : "",
+    cardFixed ? "in-fixed-card" : "",
+  ].filter(Boolean).join(" ");
   return (
-    <div className={`media-grid ${many ? "media-grid-many" : `media-grid-${items.length} layout-${appearance.mediaLayout ?? "grid"}`} ${appearance.mediaNatural && items.length === 1 ? "is-natural" : ""} ${shaped ? "has-media-ratio" : ""}`} style={{ "--media-height": `${appearance.imageHeight}px`, "--media-radius": `${appearance.imageRadius}px`, "--media-ratio": `${ratioW} / ${ratioH}` } as CSSProperties}>
+    <div className={classes} style={{ "--media-height": `${appearance.imageHeight}px`, "--media-radius": `${appearance.imageRadius}px`, "--media-width": `${widthPercent}%`, "--media-ratio": areaRatio, "--media-cell-ratio": shaped ? `${ratioW} / ${ratioH}` : undefined, "--media-max-height": maxHeight ? `${maxHeight}px` : undefined } as CSSProperties}>
       {items.map((item) => <MediaCell key={item.id} item={item} onChange={onChange} onTap={onTap} />)}
     </div>
   );
@@ -252,7 +277,7 @@ function SinglePost({ project, threadText, onChangeMedia, onEditMedia, onEditTex
       {bodyText && <div className="tweet-copy" style={{ textAlign: content.align }} onClick={threadText === undefined ? onEditText : undefined}>{textWithLinks(bodyText, appearance.accentColor)}</div>}
       {postType === "quote" && !threadText && <QuotedPost project={project} />}
       {postType === "poll" && !threadText && <Poll project={project} />}
-      {!threadText && <MediaGrid media={project.media} appearance={appearance} onChange={onChangeMedia} onTap={onEditMedia} />}
+      {!threadText && <MediaGrid media={project.media} appearance={appearance} cardFixed={Boolean(cardMinHeight)} onChange={onChangeMedia} onTap={onEditMedia} />}
       {authorInMiddle && <div className="author-middle">{author}</div>}
       {threadText === undefined && content.footerText && <div className="tweet-copy" style={{ textAlign: content.align }}>{textWithLinks(content.footerText, appearance.accentColor)}</div>}
       {!appearance.hideFooter && <>
