@@ -761,3 +761,10 @@ input[type="range"] { width: 100%; height: 4px; margin: 3px 0; border-radius: 10
 .inline-color::-webkit-color-swatch, .color-input-wrap input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 6px; }
 .inline-color::-moz-color-swatch, .color-input-wrap input[type="color"]::-moz-color-swatch { border: 0; border-radius: 6px; }
 .media-grid.media-grid-many.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+/* Export: tick to keep the background around the card. */
+.export-check { grid-column: 1 / -1; display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border: 1px solid var(--line, #dfe5ea); border-radius: 12px; cursor: pointer; }
+.export-check input { width: 22px; height: 22px; margin: 1px 0 0; flex: none; accent-color: var(--accent, #2f7cf6); cursor: pointer; }
+.export-check span { display: flex; flex-direction: column; gap: 2px; }
+.export-check strong { font-size: 14px; }
+.export-check small { font-size: 12px; line-height: 1.4; color: var(--muted, #6b7785); }

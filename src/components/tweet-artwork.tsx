@@ -248,7 +248,7 @@ type Interactions = { onChangeMedia?: ChangeMedia; onEditMedia?: () => void; onE
 function SinglePost({ project, threadText, onChangeMedia, onEditMedia, onEditText, onEditProfile }: { project: TweetProject; threadText?: string } & Interactions) {
   const { appearance, profile, content, postType, metadata } = project;
   const [ratioWidth, ratioHeight] = (appearance.ratio ?? "auto").split(":").map(Number);
-  const cardMinHeight = ratioHeight && threadText === undefined && postType !== "thread" ? Math.round((appearance.postWidth * ratioHeight) / ratioWidth) : undefined;
+  const cardMinHeight = ratioHeight && !appearance.centerCard && threadText === undefined && postType !== "thread" ? Math.round((appearance.postWidth * ratioHeight) / ratioWidth) : undefined;
   const bodyText = threadText ?? content.text;
   const authorInMiddle = content.authorPosition === "middle" && threadText === undefined;
   const author = <AuthorLine name={profile.name} handle={profile.handle} verified={profile.verified} badgeColor={appearance.badgeColor || profile.badgeColor} avatar={profile.avatar} avatarSize={appearance.avatarSize} handleBelow={profile.handleBelow} more={!appearance.hideFooter} onClick={onEditProfile} />;
@@ -303,8 +303,11 @@ export default function TweetArtwork({ project, className = "", onChangeMedia, o
     : appearance.stageType === "image" && appearance.stageImage
       ? { backgroundImage: `url("${appearance.stageImage}")`, backgroundPosition: appearance.stagePosition, backgroundSize: "cover" }
       : { background: appearance.stageColor };
+  // "Fit card to content": the background keeps the chosen Post size, the card only takes the room it needs and sits in the middle.
+  const [stageW, stageH] = (appearance.ratio ?? "auto").split(":").map(Number);
+  const stageMinHeight = appearance.centerCard && stageH && project.postType !== "thread" ? Math.round((appearance.postWidth * stageH) / stageW) + 72 : undefined;
   return (
-    <div className={`tweet-artboard ${appearance.plain ? "is-plain" : ""} ${className}`} style={{ "--artboard-width": `${appearance.postWidth + 80}px`, "--stage-opacity": appearance.stageOpacity / 100 } as CSSProperties}>
+    <div className={`tweet-artboard ${appearance.plain ? "is-plain" : ""} ${className}`} style={{ "--artboard-width": `${appearance.postWidth + 80}px`, "--stage-opacity": appearance.stageOpacity / 100, minHeight: stageMinHeight } as CSSProperties}>
       <div className="artboard-background" style={appearance.plain ? { background: appearance.background } : backgroundStyle} />
       {appearance.watermark && <img className={`watermark ${appearance.watermarkCorner}`} src={appearance.watermark} alt="" />}
       <div className="tweet-stack">

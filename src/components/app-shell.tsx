@@ -283,7 +283,7 @@ export default function AppShell() {
   };
 
   const applyTemplate = (template: ProjectTemplate) => {
-    setProject((current) => ({ ...current, appearance: { ...template.appearance, format: current.appearance.format, postWidth: current.appearance.postWidth, ratio: current.appearance.ratio, hideFooter: current.appearance.hideFooter, plain: current.appearance.plain, mediaNatural: current.appearance.mediaNatural, mediaRatio: current.appearance.mediaRatio, mediaWidth: current.appearance.mediaWidth, mediaLayout: current.appearance.mediaLayout, watermark: current.appearance.watermark, watermarkCorner: current.appearance.watermarkCorner } }));
+    setProject((current) => ({ ...current, appearance: { ...template.appearance, format: current.appearance.format, postWidth: current.appearance.postWidth, ratio: current.appearance.ratio, hideFooter: current.appearance.hideFooter, plain: current.appearance.plain, mediaNatural: current.appearance.mediaNatural, mediaRatio: current.appearance.mediaRatio, mediaWidth: current.appearance.mediaWidth, centerCard: current.appearance.centerCard, mediaLayout: current.appearance.mediaLayout, watermark: current.appearance.watermark, watermarkCorner: current.appearance.watermarkCorner } }));
     setLibraryOpen(false);
     showNotice(`${template.name} applied`);
   };

@@ -72,6 +72,7 @@ export interface TweetProject {
     mediaNatural: boolean;
     mediaRatio: "auto" | "custom" | "16:9" | "4:3" | "1:1" | "4:5" | "9:16";
     mediaWidth: number;
+    centerCard: boolean;
     mediaLayout: "grid" | "row" | "column";
     watermark: string;
     watermarkCorner: "top-left" | "top-right" | "bottom-left" | "bottom-right";
@@ -128,6 +129,7 @@ const lightAppearance: TweetProject["appearance"] = {
   mediaNatural: false,
   mediaRatio: "auto",
   mediaWidth: 100,
+  centerCard: false,
   mediaLayout: "grid",
   watermark: "",
   watermarkCorner: "bottom-right",

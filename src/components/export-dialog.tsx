@@ -70,7 +70,10 @@ export default function ExportDialog({ targetRef, project, onClose }: { targetRe
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
-  const [cardOnly, setCardOnly] = useState(true);
+  // Ticked = keep the background around the card. The choice is remembered for next time.
+  const [includeBackground, setIncludeBackground] = useState(() => { try { return window.localStorage.getItem("postcraft-export-background") === "1"; } catch { return false; } });
+  const cardOnly = !includeBackground;
+  const changeBackground = (checked: boolean) => { setIncludeBackground(checked); try { window.localStorage.setItem("postcraft-export-background", checked ? "1" : "0"); } catch { /* the choice just is not remembered */ } };
   const [readyFile, setReadyFile] = useState<File | null>(null);
   const [originalSize, setOriginalSize] = useState({ width: project.appearance.postWidth + 80, height: project.appearance.imageHeight + 240 });
 
@@ -177,8 +180,8 @@ export default function ExportDialog({ targetRef, project, onClose }: { targetRe
           <label className="field"><span className="field-label">Resolution</span><select className="select-input" value={scale} onChange={(event) => setScale(event.target.value as ExportScale)}><option value="1x">1× · Standard</option><option value="2x">2× · High quality</option><option value="3x">3× · Print ready</option><option value="4x">4× · Ultra sharp</option><option value="4k">4K · Long edge 3840px</option></select></label>
           <label className="field"><span className="field-label">Aspect ratio</span><select className="select-input" value={aspect} onChange={(event) => setAspect(event.target.value as AspectRatio)}><option value="original">Original artwork</option><option value="1:1">Square · 1:1</option><option value="4:5">Portrait · 4:5</option><option value="9:16">Story · 9:16</option><option value="16:9">Landscape · 16:9</option><option value="custom">Custom dimensions</option></select></label>
           {aspect === "custom" && <div className="custom-dimensions"><label className="field"><span className="field-label">Width (px)</span><input className="text-input" type="number" min={160} max={8000} value={customWidth} onChange={(event) => setCustomWidth(Math.max(160, Math.min(8000, Number(event.target.value) || 160)))} /></label><label className="field"><span className="field-label">Height (px)</span><input className="text-input" type="number" min={160} max={8000} value={customHeight} onChange={(event) => setCustomHeight(Math.max(160, Math.min(8000, Number(event.target.value) || 160)))} /></label></div>}
+          <label className="export-check"><input type="checkbox" checked={includeBackground} onChange={(event) => changeBackground(event.target.checked)} /><span><strong>Include background</strong><small>{includeBackground ? "The background stays around the card, in the chosen aspect ratio." : "Only the card is saved. Tick to keep the background around it."}</small></span></label>
         </div>
-        <label className="toggle-row export-toggle"><span className="export-toggle-text"><strong>Card only</strong><small>Crop the background around the post</small></span><input type="checkbox" checked={cardOnly} onChange={(event) => setCardOnly(event.target.checked)} /><span className="toggle-switch" /></label>
         <div className="quality-row"><label htmlFor="export-quality">Image quality <strong>{quality}%</strong></label><input id="export-quality" type="range" min={60} max={100} value={quality} disabled={format === "png"} onChange={(event) => setQuality(Number(event.target.value))} /><span>{format === "png" ? "PNG uses lossless compression" : "Higher quality creates a larger file"}</span></div>
         <div className="export-size-line"><span>Output size</span><strong>{Math.round(dimensions.width).toLocaleString()} × {Math.round(dimensions.height).toLocaleString()} px</strong></div>
         {error && <div className="inline-error" role="alert">{error}</div>}

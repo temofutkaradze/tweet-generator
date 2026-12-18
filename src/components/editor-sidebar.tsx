@@ -158,7 +158,7 @@ export default function EditorSidebar({ project, activeTool, isPhone = false, on
     <PhoneContext.Provider value={isPhone}>
     <aside className="editor-sidebar" data-active={activeTool ?? undefined}>
       <div className="sidebar-scroll">
-        <Section group="style" title="Size and format" description="Shape of the image" defaultOpen onReset={() => resetAppearance(["format", "ratio", "hideFooter", "plain", "postWidth"])}>
+        <Section group="style" title="Size and format" description="Shape of the image" defaultOpen onReset={() => resetAppearance(["format", "ratio", "centerCard", "hideFooter", "plain", "postWidth"])}>
           <div className="field-grid">
             <Field label="Post format"><select className="select-input" value={appearance.format} onChange={(event) => {
               const format = event.target.value as TweetProject["appearance"]["format"];
@@ -166,6 +166,7 @@ export default function EditorSidebar({ project, activeTool, isPhone = false, on
             }}><option value="phone">Phone (default)</option><option value="desktop">Laptop</option></select></Field>
             <Field label="Post size"><select className="select-input" value={appearance.ratio ?? "auto"} onChange={(event) => updateAppearance("ratio", event.target.value)}><option value="auto">Automatic</option><option value="4:5">Portrait 4:5</option><option value="1:1">Square 1:1</option><option value="9:16">Story 9:16</option></select></Field>
           </div>
+          {(appearance.ratio ?? "auto") !== "auto" && <><Toggle label="Fit card to its content" checked={Boolean(appearance.centerCard)} onChange={(centerCard) => onProjectChange((current) => ({ ...current, appearance: { ...current.appearance, centerCard } }))} /><span className="field-hint">The background keeps the Post size. The card takes only the room it needs and sits in the middle, so no empty space is left inside it.</span></>}
           <Toggle label="No card and no background" checked={Boolean(appearance.plain)} onChange={(plain) => onProjectChange((current) => ({ ...current, appearance: { ...current.appearance, plain } }))} />
           <Toggle label="Clean style (hide date, counts, buttons)" checked={Boolean(appearance.hideFooter)} onChange={(hideFooter) => onProjectChange((current) => ({ ...current, appearance: { ...current.appearance, hideFooter } }))} />
         </Section>
