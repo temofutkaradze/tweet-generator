@@ -28,6 +28,8 @@ export interface TweetProject {
     align: "left" | "center" | "right";
     authorPosition: "top" | "middle";
     footerText: string;
+    /** Text size of the bottom text in px. Empty = same size as the post text. */
+    footerSize?: number;
   };
   media: MediaItem[];
   engagement: {

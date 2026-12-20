@@ -280,7 +280,7 @@ function SinglePost({ project, threadText, onChangeMedia, onEditMedia, onEditTex
       {postType === "poll" && !threadText && <Poll project={project} />}
       {!threadText && <MediaGrid media={project.media} appearance={appearance} cardFixed={Boolean(cardMinHeight)} onChange={onChangeMedia} onTap={onEditMedia} />}
       {authorInMiddle && <div className="author-middle">{author}</div>}
-      {threadText === undefined && content.footerText && <div className="tweet-copy" style={{ textAlign: content.align }}>{textWithLinks(content.footerText, appearance.accentColor)}</div>}
+      {threadText === undefined && content.footerText && <div className="tweet-copy" style={{ textAlign: content.align, fontSize: content.footerSize ? `${content.footerSize}px` : undefined }}>{textWithLinks(content.footerText, appearance.accentColor)}</div>}
       {!appearance.hideFooter && <>
       <div className="tweet-timestamp">
         {[metadata.showTime && metadata.time, metadata.showDate && metadata.date, metadata.showSource && metadata.source, metadata.showLocation && metadata.location]
