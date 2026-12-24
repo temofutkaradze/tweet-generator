@@ -75,6 +75,10 @@ export interface TweetProject {
     mediaRatio: "auto" | "custom" | "16:9" | "4:3" | "1:1" | "4:5" | "9:16";
     mediaWidth: number;
     centerCard: boolean;
+    /** Where the card sits on the background (px on the artwork) and how large it is (%). */
+    cardX: number;
+    cardY: number;
+    cardScale: number;
     mediaLayout: "grid" | "row" | "column";
     watermark: string;
     watermarkCorner: "top-left" | "top-right" | "bottom-left" | "bottom-right";
@@ -132,6 +136,9 @@ const lightAppearance: TweetProject["appearance"] = {
   mediaRatio: "auto",
   mediaWidth: 100,
   centerCard: false,
+  cardX: 0,
+  cardY: 0,
+  cardScale: 100,
   mediaLayout: "grid",
   watermark: "",
   watermarkCorner: "bottom-right",

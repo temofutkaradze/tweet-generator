@@ -123,11 +123,11 @@ export default function ExportDialog({ targetRef, project, onClose }: { targetRe
       // Safari can leave images blank on the first pass, so warm it up before the real render.
       if (/^((?!chrome|android|crios|fxios).)*safari|iphone|ipad/i.test(navigator.userAgent)) {
         for (let pass = 0; pass < 2; pass += 1) {
-          await toCanvas(target, { pixelRatio, cacheBust: true, skipAutoScale: true });
+          await toCanvas(target, { pixelRatio, cacheBust: true, skipAutoScale: true, style: cardOnly ? { transform: "none" } : undefined });
           await new Promise((resolve) => window.setTimeout(resolve, 150));
         }
       }
-      const sourceCanvas = await toCanvas(target, { pixelRatio, cacheBust: true, skipAutoScale: true });
+      const sourceCanvas = await toCanvas(target, { pixelRatio, cacheBust: true, skipAutoScale: true, style: cardOnly ? { transform: "none" } : undefined });
       const canvas = document.createElement("canvas");
       canvas.width = Math.max(1, Math.round(dimensions.width));
       canvas.height = Math.max(1, Math.round(dimensions.height));

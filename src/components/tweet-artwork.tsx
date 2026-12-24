@@ -243,6 +243,7 @@ function Metrics({ project }: { project: TweetProject }) {
   );
 }
 
+type CardChange = Partial<Pick<TweetProject["appearance"], "cardX" | "cardY" | "cardScale">>;
 type Interactions = { onChangeMedia?: ChangeMedia; onEditMedia?: () => void; onEditText?: () => void; onEditProfile?: () => void };
 
 function SinglePost({ project, threadText, onChangeMedia, onEditMedia, onEditText, onEditProfile }: { project: TweetProject; threadText?: string } & Interactions) {
@@ -296,8 +297,59 @@ function SinglePost({ project, threadText, onChangeMedia, onEditMedia, onEditTex
   );
 }
 
-export default function TweetArtwork({ project, className = "", onChangeMedia, onEditMedia, onEditText, onEditProfile }: { project: TweetProject; className?: string } & Interactions) {
+export default function TweetArtwork({ project, className = "", onChangeCard, onChangeMedia, onEditMedia, onEditText, onEditProfile }: { project: TweetProject; className?: string; onChangeCard?: (changes: CardChange) => void } & Interactions) {
   const { appearance } = project;
+  const boardRef = useRef<HTMLDivElement>(null);
+  const pointers = useRef(new Map<number, Point>());
+  const origin = useRef<{ center: Point; distance: number; x: number; y: number; scale: number } | null>(null);
+  const dragged = useRef(false);
+  const latest = useRef(appearance);
+  useEffect(() => { latest.current = appearance; });
+
+  useEffect(() => {
+    const board = boardRef.current;
+    if (!board || !onChangeCard) return;
+    // Stops iOS Safari from zooming the whole page while the card is pinched.
+    const block = (event: Event) => event.preventDefault();
+    board.addEventListener("gesturestart", block);
+    return () => board.removeEventListener("gesturestart", block);
+  }, [onChangeCard]);
+
+  const rebase = () => {
+    const points = [...pointers.current.values()];
+    origin.current = points.length ? { center: middle(points), distance: spread(points), x: latest.current.cardX ?? 0, y: latest.current.cardY ?? 0, scale: latest.current.cardScale ?? 100 } : null;
+  };
+  // Dragging the background or the card moves the card, pinching resizes it. Photos keep their own gestures.
+  const boardDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (!onChangeCard || (onChangeMedia && (event.target as Element).closest(".media-cell"))) return;
+    if (!pointers.current.size) dragged.current = false;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    rebase();
+  };
+  const boardMove = (event: PointerEvent<HTMLDivElement>) => {
+    const from = origin.current;
+    if (!onChangeCard || !from || !pointers.current.has(event.pointerId)) return;
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const points = [...pointers.current.values()];
+    const center = middle(points);
+    const factor = from.distance && points.length > 1 ? spread(points) / from.distance : 1;
+    const dx = center.x - from.center.x;
+    const dy = center.y - from.center.y;
+    if (!dragged.current && Math.hypot(dx, dy) < 6 && Math.abs(factor - 1) < 0.03) return;
+    dragged.current = true;
+    const board = event.currentTarget;
+    const shown = board.offsetWidth ? board.getBoundingClientRect().width / board.offsetWidth : 1;
+    onChangeCard({ cardX: Math.round(clamp(from.x + dx / shown, -1200, 1200)), cardY: Math.round(clamp(from.y + dy / shown, -2400, 2400)), cardScale: Math.round(clamp(from.scale * factor, 30, 200)) });
+  };
+  const boardUp = (event: PointerEvent<HTMLDivElement>) => {
+    pointers.current.delete(event.pointerId);
+    rebase();
+  };
+  const cardX = appearance.cardX ?? 0;
+  const cardY = appearance.cardY ?? 0;
+  const cardScale = (appearance.cardScale ?? 100) / 100;
+  const cardMoved = cardX !== 0 || cardY !== 0 || cardScale !== 1;
   const backgroundStyle: CSSProperties = appearance.stageType === "gradient"
     ? { background: appearance.stageGradient }
     : appearance.stageType === "image" && appearance.stageImage
@@ -307,10 +359,10 @@ export default function TweetArtwork({ project, className = "", onChangeMedia, o
   const [stageW, stageH] = (appearance.ratio ?? "auto").split(":").map(Number);
   const stageMinHeight = appearance.centerCard && stageH && project.postType !== "thread" ? Math.round((appearance.postWidth * stageH) / stageW) + 72 : undefined;
   return (
-    <div className={`tweet-artboard ${appearance.plain ? "is-plain" : ""} ${className}`} style={{ "--artboard-width": `${appearance.postWidth + 80}px`, "--stage-opacity": appearance.stageOpacity / 100, minHeight: stageMinHeight } as CSSProperties}>
+    <div ref={boardRef} className={`tweet-artboard ${appearance.plain ? "is-plain" : ""} ${onChangeCard ? "is-movable" : ""} ${className}`} onPointerDown={boardDown} onPointerMove={boardMove} onPointerUp={boardUp} onPointerCancel={boardUp} onClickCapture={(event) => { if (dragged.current) { event.stopPropagation(); event.preventDefault(); dragged.current = false; } }} style={{ "--artboard-width": `${appearance.postWidth + 80}px`, "--stage-opacity": appearance.stageOpacity / 100, minHeight: stageMinHeight } as CSSProperties}>
       <div className="artboard-background" style={appearance.plain ? { background: appearance.background } : backgroundStyle} />
       {appearance.watermark && <img className={`watermark ${appearance.watermarkCorner}`} src={appearance.watermark} alt="" />}
-      <div className="tweet-stack">
+      <div className="tweet-stack" style={cardMoved ? { transform: `translate(${cardX}px, ${cardY}px) scale(${cardScale})` } : undefined}>
         <SinglePost project={project} onChangeMedia={onChangeMedia} onEditMedia={onEditMedia} onEditText={onEditText} onEditProfile={onEditProfile} />
         {project.postType === "thread" && project.threadPosts.map((text, index) => (
           <div className="thread-followup" key={`thread-${index}`}>

@@ -58,6 +58,9 @@ function normalizeImportedProject(imported: TweetProject): TweetProject {
       imageHeight: clamp(appearance.imageHeight, 120, 800, DEFAULT_PROJECT.appearance.imageHeight),
       mediaWidth: clamp(appearance.mediaWidth, 30, 100, DEFAULT_PROJECT.appearance.mediaWidth),
       stageOpacity: clamp(appearance.stageOpacity, 10, 100, DEFAULT_PROJECT.appearance.stageOpacity),
+      cardX: clamp(appearance.cardX, -1200, 1200, 0),
+      cardY: clamp(appearance.cardY, -2400, 2400, 0),
+      cardScale: clamp(appearance.cardScale, 30, 200, 100),
     },
   };
 }
@@ -255,6 +258,7 @@ export default function AppShell() {
 
   const updateProject = useCallback((update: (current: TweetProject) => TweetProject) => setProject(update), []);
   const changeMedia = useCallback((id: string, changes: Partial<MediaItem>) => setProject((current) => ({ ...current, media: current.media.map((item) => item.id === id ? { ...item, ...changes } : item) })), []);
+  const changeCard = useCallback((changes: Partial<Pick<TweetProject["appearance"], "cardX" | "cardY" | "cardScale">>) => setProject((current) => ({ ...current, appearance: { ...current.appearance, ...changes } })), []);
   const showTool = (next: ToolId, focusId?: string) => {
     // Render first, then focus inside the same tap so iOS still opens the keyboard.
     flushSync(() => setTool(next));
@@ -283,7 +287,7 @@ export default function AppShell() {
   };
 
   const applyTemplate = (template: ProjectTemplate) => {
-    setProject((current) => ({ ...current, appearance: { ...template.appearance, format: current.appearance.format, postWidth: current.appearance.postWidth, ratio: current.appearance.ratio, hideFooter: current.appearance.hideFooter, plain: current.appearance.plain, mediaNatural: current.appearance.mediaNatural, mediaRatio: current.appearance.mediaRatio, mediaWidth: current.appearance.mediaWidth, centerCard: current.appearance.centerCard, mediaLayout: current.appearance.mediaLayout, watermark: current.appearance.watermark, watermarkCorner: current.appearance.watermarkCorner } }));
+    setProject((current) => ({ ...current, appearance: { ...template.appearance, format: current.appearance.format, postWidth: current.appearance.postWidth, ratio: current.appearance.ratio, hideFooter: current.appearance.hideFooter, plain: current.appearance.plain, mediaNatural: current.appearance.mediaNatural, mediaRatio: current.appearance.mediaRatio, mediaWidth: current.appearance.mediaWidth, centerCard: current.appearance.centerCard, cardX: current.appearance.cardX, cardY: current.appearance.cardY, cardScale: current.appearance.cardScale, mediaLayout: current.appearance.mediaLayout, watermark: current.appearance.watermark, watermarkCorner: current.appearance.watermarkCorner } }));
     setLibraryOpen(false);
     showNotice(`${template.name} applied`);
   };
@@ -373,7 +377,7 @@ export default function AppShell() {
         </div>
         <section className="preview-pane" aria-label="Live post preview">
           <div className="preview-toolbar"><div className="preview-heading"><span className="preview-icon"><Eye size={15} /></span><div><strong>Preview</strong></div></div><div className="preview-tools"><div className="zoom-controls"><button type="button" aria-label="Zoom out" title="Zoom out" disabled={previewZoom <= 50} onClick={() => setPreviewZoom((value) => Math.max(50, value - 10))}><Minus size={14} /></button><span>{previewZoom}%</span><button type="button" aria-label="Zoom in" title="Zoom in" disabled={previewZoom >= 150} onClick={() => setPreviewZoom((value) => Math.min(150, value + 10))}><span className="plus-glyph">+</span></button></div><button type="button" className="preview-export-link" onClick={openExport}><Download size={14} /> Export artwork</button></div></div>
-          <div className="preview-canvas-scroll" ref={canvasRef}><div className="artwork-frame" style={{ width: artworkWidth * previewScale, height: artworkHeight * previewScale }}><div className="artwork-measure" ref={artworkRef} style={{ width: artworkWidth, transform: `scale(${previewScale})` }}><TweetArtwork project={project} onChangeMedia={changeMedia} onEditMedia={() => showTool("photo")} onEditText={() => showTool("text", "post-text")} onEditProfile={() => showTool("profile")} /></div></div></div>
+          <div className="preview-canvas-scroll" ref={canvasRef}><div className="artwork-frame" style={{ width: artworkWidth * previewScale, height: artworkHeight * previewScale }}><div className="artwork-measure" ref={artworkRef} style={{ width: artworkWidth, transform: `scale(${previewScale})` }}><TweetArtwork project={project} onChangeCard={changeCard} onChangeMedia={changeMedia} onEditMedia={() => showTool("photo")} onEditText={() => showTool("text", "post-text")} onEditProfile={() => showTool("profile")} /></div></div></div>
           <div className="preview-foot"><span className="shortcut-hint"><Command size={12} /> Ctrl + E to export</span><button type="button" className="duplicate-shortcut" onClick={duplicateCurrent}><Copy size={13} /> Duplicate project</button></div>
         </section>
       </div>

@@ -64,6 +64,8 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
   return <Field label={label} className="color-field"><div className="color-input-wrap"><input type="color" value={value.startsWith("#") && /^#[\da-f]{6}$/i.test(value) ? value : "#1d9bf0"} onChange={(event) => onChange(event.target.value)} aria-label={`${label} color`} /><input className="text-input" value={value} onChange={(event) => onChange(event.target.value)} /></div></Field>;
 }
 
+const BACKGROUND_SWATCHES = ["#f1f5f9", "#ffffff", "#0b0d10", "#1d3557", "#f7f4ef", "#dfe8dc", "#f6dfe3", "#dbeafe", "#ffe9b8", "#e9defa"];
+
 const PhoneContext = createContext(false);
 
 function Section({ group, title, description, defaultOpen = false, onReset, children }: { group: ToolId; title: string; description: string; defaultOpen?: boolean; onReset?: () => void; children: ReactNode }) {
@@ -260,6 +262,19 @@ export default function EditorSidebar({ project, activeTool, isPhone = false, on
           <div className="visibility-list"><Toggle label="Show date" checked={metadata.showDate} onChange={(value) => updateMetadata("showDate", value)} /><Toggle label="Show time" checked={metadata.showTime} onChange={(value) => updateMetadata("showTime", value)} /><Toggle label="Show location" checked={metadata.showLocation} onChange={(value) => updateMetadata("showLocation", value)} /><Toggle label="Show source label" checked={metadata.showSource} onChange={(value) => updateMetadata("showSource", value)} /></div>
           <Field label="Location"><TextInput value={metadata.location} placeholder="e.g. Brooklyn, NY" onChange={(event) => updateMetadata("location", event.target.value)} /></Field>
           <Field label="Source / device"><TextInput value={metadata.source} placeholder="e.g. X for iPhone" onChange={(event) => updateMetadata("source", event.target.value)} /></Field>
+        </Section>
+
+        <Section group="style" title="Background and card" description="Color, position and size" onReset={() => resetAppearance(["stageType", "stageColor", "cardX", "cardY", "cardScale"])}>
+          <Field label="Background color"><div className="swatch-row">
+            {BACKGROUND_SWATCHES.map((color) => <button key={color} type="button" className="swatch" aria-label={`Background ${color}`} aria-pressed={appearance.stageType === "solid" && appearance.stageColor.toLowerCase() === color} style={{ background: color }} onClick={() => onProjectChange((current) => ({ ...current, appearance: { ...current.appearance, stageType: "solid", stageColor: color } }))} />)}
+            <label className="swatch swatch-custom" aria-label="Pick another background color"><input type="color" value={/^#[\da-f]{6}$/i.test(appearance.stageColor) ? appearance.stageColor : "#f1f5f9"} onChange={(event) => onProjectChange((current) => ({ ...current, appearance: { ...current.appearance, stageType: "solid", stageColor: event.target.value } }))} /></label>
+          </div></Field>
+          <span className="field-hint">Gradient or a photo as the background: Appearance, Background style.</span>
+          <RangeField label="Card size" value={appearance.cardScale ?? 100} min={30} max={200} step={1} suffix="%" onChange={(value) => updateAppearance("cardScale", value)} />
+          <RangeField label="Move left / right" value={appearance.cardX ?? 0} min={-600} max={600} step={2} suffix=" px" onChange={(value) => updateAppearance("cardX", value)} />
+          <RangeField label="Move up / down" value={appearance.cardY ?? 0} min={-1200} max={1200} step={2} suffix=" px" onChange={(value) => updateAppearance("cardY", value)} />
+          <span className="field-hint">On the preview: drag with one finger to move the card, pinch with two fingers to make it bigger or smaller. Photos keep their own gestures. Pick a Post size first to get more room around the card.</span>
+          <button type="button" className="outline-button full-button" disabled={(appearance.cardX ?? 0) === 0 && (appearance.cardY ?? 0) === 0 && (appearance.cardScale ?? 100) === 100} onClick={() => onProjectChange((current) => ({ ...current, appearance: { ...current.appearance, cardX: 0, cardY: 0, cardScale: 100 } }))}>Center the card and reset size</button>
         </Section>
 
         <Section group="style" title="Post layout" description="Size and spacing" onReset={() => resetAppearance(["padding", "avatarSize", "gap", "imageHeight", "imageRadius", "radius", "borderWidth", "shadow"])}>
