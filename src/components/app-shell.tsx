@@ -207,6 +207,20 @@ export default function AppShell() {
     return () => { if (saveTimer.current) window.clearTimeout(saveTimer.current); };
   }, [project, projects, templates, currentProjectId, loaded, showNotice]);
 
+  // Write the live edits back into the saved list, so switching projects cannot restore an old copy.
+  const withCurrent = useCallback((items: SavedProject[]) => items.map((item) => item.id === currentProjectId && item.project !== project
+    ? { ...item, title: project.title, updatedAt: new Date().toISOString(), project }
+    : item), [currentProjectId, project]);
+
+  // Before replacing the editor contents, also keep an edited draft that was never saved.
+  const keepCurrent = () => setProjects((items) => {
+    if (items.some((item) => item.id === currentProjectId)) return withCurrent(items);
+    const untouched = [DEFAULT_PROJECT, withBrand(DEFAULT_PROJECT)].some((base) => JSON.stringify({ ...base, id: project.id }) === JSON.stringify(project));
+    if (untouched) return items;
+    const id = createId("project");
+    return [...items, { id, title: project.title || "Untitled project", updatedAt: new Date().toISOString(), project: { ...project, id } }];
+  });
+
   const undo = useCallback(() => {
     if (historyIndex <= 0) return;
     setHistoryIndex((index) => Math.max(0, index - 1));
@@ -224,14 +238,14 @@ export default function AppShell() {
     if (saveTimer.current) window.clearTimeout(saveTimer.current);
     setSaving(true);
     try {
-      const { durable } = await saveWorkspace({ projects, templates, currentProjectId, currentProject: project });
+      const { durable } = await saveWorkspace({ projects: withCurrent(projects), templates, currentProjectId, currentProject: project });
       setSaving(false);
       showNotice(durable ? "Project saved" : "Saved in browser fallback storage");
     } catch (error) {
       setSaving(false);
       showNotice(error instanceof Error ? error.message : "Could not save this project.");
     }
-  }, [loaded, projects, templates, currentProjectId, project, showNotice]);
+  }, [loaded, projects, templates, currentProjectId, project, showNotice, withCurrent]);
 
   const openExport = useCallback(() => setExportOpen(true), []);
 
@@ -308,13 +322,14 @@ export default function AppShell() {
     const id = createId("project");
     const copy = { ...project, id, title: name || "Untitled project" };
     const saved: SavedProject = { id, title: copy.title, updatedAt: new Date().toISOString(), project: copy };
-    setProjects((items) => [...items, saved]);
+    setProjects((items) => [...withCurrent(items), saved]);
     setCurrentProjectId(id);
     setProject(copy);
     showNotice("Project copy saved");
   };
 
   const openProject = (saved: SavedProject) => {
+    keepCurrent();
     setCurrentProjectId(saved.id);
     setProject(saved.project);
     setHistory([saved.project]);
@@ -348,6 +363,7 @@ export default function AppShell() {
   const importProject = (imported: TweetProject) => {
     const normalized = normalizeImportedProject(imported);
     const { id } = normalized;
+    keepCurrent();
     setProject(normalized);
     setCurrentProjectId(id);
     setHistory([normalized]);
