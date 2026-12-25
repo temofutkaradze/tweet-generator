@@ -61,6 +61,7 @@ function normalizeImportedProject(imported: TweetProject): TweetProject {
       cardX: clamp(appearance.cardX, -1200, 1200, 0),
       cardY: clamp(appearance.cardY, -2400, 2400, 0),
       cardScale: clamp(appearance.cardScale, 30, 200, 100),
+      cardRotate: clamp(appearance.cardRotate, -180, 180, 0),
     },
   };
 }
@@ -258,7 +259,7 @@ export default function AppShell() {
 
   const updateProject = useCallback((update: (current: TweetProject) => TweetProject) => setProject(update), []);
   const changeMedia = useCallback((id: string, changes: Partial<MediaItem>) => setProject((current) => ({ ...current, media: current.media.map((item) => item.id === id ? { ...item, ...changes } : item) })), []);
-  const changeCard = useCallback((changes: Partial<Pick<TweetProject["appearance"], "cardX" | "cardY" | "cardScale">>) => setProject((current) => ({ ...current, appearance: { ...current.appearance, ...changes } })), []);
+  const changeCard = useCallback((changes: Partial<Pick<TweetProject["appearance"], "cardX" | "cardY" | "cardScale" | "cardRotate">>) => setProject((current) => ({ ...current, appearance: { ...current.appearance, ...changes } })), []);
   const showTool = (next: ToolId, focusId?: string) => {
     // Render first, then focus inside the same tap so iOS still opens the keyboard.
     flushSync(() => setTool(next));
@@ -287,7 +288,7 @@ export default function AppShell() {
   };
 
   const applyTemplate = (template: ProjectTemplate) => {
-    setProject((current) => ({ ...current, appearance: { ...template.appearance, format: current.appearance.format, postWidth: current.appearance.postWidth, ratio: current.appearance.ratio, hideFooter: current.appearance.hideFooter, plain: current.appearance.plain, mediaNatural: current.appearance.mediaNatural, mediaRatio: current.appearance.mediaRatio, mediaWidth: current.appearance.mediaWidth, centerCard: current.appearance.centerCard, cardX: current.appearance.cardX, cardY: current.appearance.cardY, cardScale: current.appearance.cardScale, mediaLayout: current.appearance.mediaLayout, watermark: current.appearance.watermark, watermarkCorner: current.appearance.watermarkCorner } }));
+    setProject((current) => ({ ...current, appearance: { ...template.appearance, format: current.appearance.format, postWidth: current.appearance.postWidth, ratio: current.appearance.ratio, hideFooter: current.appearance.hideFooter, plain: current.appearance.plain, mediaNatural: current.appearance.mediaNatural, mediaRatio: current.appearance.mediaRatio, mediaWidth: current.appearance.mediaWidth, centerCard: current.appearance.centerCard, cardX: current.appearance.cardX, cardY: current.appearance.cardY, cardScale: current.appearance.cardScale, cardRotate: current.appearance.cardRotate, mediaLayout: current.appearance.mediaLayout, watermark: current.appearance.watermark, watermarkCorner: current.appearance.watermarkCorner } }));
     setLibraryOpen(false);
     showNotice(`${template.name} applied`);
   };

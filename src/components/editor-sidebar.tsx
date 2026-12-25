@@ -264,17 +264,18 @@ export default function EditorSidebar({ project, activeTool, isPhone = false, on
           <Field label="Source / device"><TextInput value={metadata.source} placeholder="e.g. X for iPhone" onChange={(event) => updateMetadata("source", event.target.value)} /></Field>
         </Section>
 
-        <Section group="style" title="Background and card" description="Color, position and size" onReset={() => resetAppearance(["stageType", "stageColor", "cardX", "cardY", "cardScale"])}>
+        <Section group="style" title="Background and card" description="Color, position and size" onReset={() => resetAppearance(["stageType", "stageColor", "cardX", "cardY", "cardScale", "cardRotate"])}>
           <Field label="Background color"><div className="swatch-row">
             {BACKGROUND_SWATCHES.map((color) => <button key={color} type="button" className="swatch" aria-label={`Background ${color}`} aria-pressed={appearance.stageType === "solid" && appearance.stageColor.toLowerCase() === color} style={{ background: color }} onClick={() => onProjectChange((current) => ({ ...current, appearance: { ...current.appearance, stageType: "solid", stageColor: color } }))} />)}
             <label className="swatch swatch-custom" aria-label="Pick another background color"><input type="color" value={/^#[\da-f]{6}$/i.test(appearance.stageColor) ? appearance.stageColor : "#f1f5f9"} onChange={(event) => onProjectChange((current) => ({ ...current, appearance: { ...current.appearance, stageType: "solid", stageColor: event.target.value } }))} /></label>
           </div></Field>
           <span className="field-hint">Gradient or a photo as the background: Appearance, Background style.</span>
           <RangeField label="Card size" value={appearance.cardScale ?? 100} min={30} max={200} step={1} suffix="%" onChange={(value) => updateAppearance("cardScale", value)} />
+          <RangeField label="Rotate card" value={appearance.cardRotate ?? 0} min={-180} max={180} step={1} suffix="°" onChange={(value) => updateAppearance("cardRotate", value)} />
           <RangeField label="Move left / right" value={appearance.cardX ?? 0} min={-600} max={600} step={2} suffix=" px" onChange={(value) => updateAppearance("cardX", value)} />
           <RangeField label="Move up / down" value={appearance.cardY ?? 0} min={-1200} max={1200} step={2} suffix=" px" onChange={(value) => updateAppearance("cardY", value)} />
-          <span className="field-hint">On the preview: drag with one finger to move the card, pinch with two fingers to make it bigger or smaller. Photos keep their own gestures. Pick a Post size first to get more room around the card.</span>
-          <button type="button" className="outline-button full-button" disabled={(appearance.cardX ?? 0) === 0 && (appearance.cardY ?? 0) === 0 && (appearance.cardScale ?? 100) === 100} onClick={() => onProjectChange((current) => ({ ...current, appearance: { ...current.appearance, cardX: 0, cardY: 0, cardScale: 100 } }))}>Center the card and reset size</button>
+          <span className="field-hint">On the preview: drag with one finger to move the card, use two fingers to resize and turn it. It snaps to the center, the edges, 100% and 45° steps, with guide lines. Photos keep their own gestures. Pick a Post size first to get more room around the card.</span>
+          <button type="button" className="outline-button full-button" disabled={(appearance.cardX ?? 0) === 0 && (appearance.cardY ?? 0) === 0 && (appearance.cardScale ?? 100) === 100 && (appearance.cardRotate ?? 0) === 0} onClick={() => onProjectChange((current) => ({ ...current, appearance: { ...current.appearance, cardX: 0, cardY: 0, cardScale: 100, cardRotate: 0 } }))}>Center the card and reset size</button>
         </Section>
 
         <Section group="style" title="Post layout" description="Size and spacing" onReset={() => resetAppearance(["padding", "avatarSize", "gap", "imageHeight", "imageRadius", "radius", "borderWidth", "shadow"])}>

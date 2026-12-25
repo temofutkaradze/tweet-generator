@@ -79,6 +79,7 @@ export interface TweetProject {
     cardX: number;
     cardY: number;
     cardScale: number;
+    cardRotate: number;
     mediaLayout: "grid" | "row" | "column";
     watermark: string;
     watermarkCorner: "top-left" | "top-right" | "bottom-left" | "bottom-right";
@@ -139,6 +140,7 @@ const lightAppearance: TweetProject["appearance"] = {
   cardX: 0,
   cardY: 0,
   cardScale: 100,
+  cardRotate: 0,
   mediaLayout: "grid",
   watermark: "",
   watermarkCorner: "bottom-right",

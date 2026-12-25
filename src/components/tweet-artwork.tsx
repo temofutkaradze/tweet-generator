@@ -1,6 +1,6 @@
 /* eslint @next/next/no-img-element: off -- The post renderer keeps uploaded image bytes intact for export. */
 import { BarChart3, Bookmark, Heart, MessageCircle, MoreHorizontal, Repeat2, Share } from "lucide-react";
-import { useEffect, useRef, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { compactNumber, type MediaItem, type MetricKey, type TweetProject } from "@/lib/model";
 
 function textWithLinks(text: string, accent: string): ReactNode[] {
@@ -243,7 +243,10 @@ function Metrics({ project }: { project: TweetProject }) {
   );
 }
 
-type CardChange = Partial<Pick<TweetProject["appearance"], "cardX" | "cardY" | "cardScale">>;
+type CardChange = Partial<Pick<TweetProject["appearance"], "cardX" | "cardY" | "cardScale" | "cardRotate">>;
+type Guides = { x?: "center" | "edge"; xSide?: -1 | 1; y?: "center" | "edge"; ySide?: -1 | 1; cx: number; cy: number; angle?: number; snappedAngle?: boolean; scale?: number };
+const angleOf = (points: Point[]) => points.length > 1 ? (Math.atan2(points[1].y - points[0].y, points[1].x - points[0].x) * 180) / Math.PI : 0;
+const turn = (degrees: number) => ((((degrees + 180) % 360) + 360) % 360) - 180;
 type Interactions = { onChangeMedia?: ChangeMedia; onEditMedia?: () => void; onEditText?: () => void; onEditProfile?: () => void };
 
 function SinglePost({ project, threadText, onChangeMedia, onEditMedia, onEditText, onEditProfile }: { project: TweetProject; threadText?: string } & Interactions) {
@@ -301,8 +304,10 @@ export default function TweetArtwork({ project, className = "", onChangeCard, on
   const { appearance } = project;
   const boardRef = useRef<HTMLDivElement>(null);
   const pointers = useRef(new Map<number, Point>());
-  const origin = useRef<{ center: Point; distance: number; x: number; y: number; scale: number } | null>(null);
+  const origin = useRef<{ center: Point; distance: number; angle: number; x: number; y: number; scale: number; rotate: number } | null>(null);
   const dragged = useRef(false);
+  const snapKey = useRef("");
+  const [guides, setGuides] = useState<Guides | null>(null);
   const latest = useRef(appearance);
   useEffect(() => { latest.current = appearance; });
 
@@ -317,9 +322,10 @@ export default function TweetArtwork({ project, className = "", onChangeCard, on
 
   const rebase = () => {
     const points = [...pointers.current.values()];
-    origin.current = points.length ? { center: middle(points), distance: spread(points), x: latest.current.cardX ?? 0, y: latest.current.cardY ?? 0, scale: latest.current.cardScale ?? 100 } : null;
+    const now = latest.current;
+    origin.current = points.length ? { center: middle(points), distance: spread(points), angle: angleOf(points), x: now.cardX ?? 0, y: now.cardY ?? 0, scale: now.cardScale ?? 100, rotate: now.cardRotate ?? 0 } : null;
   };
-  // Dragging the background or the card moves the card, pinching resizes it. Photos keep their own gestures.
+  // Dragging the background or the card moves it, two fingers resize and turn it. It sticks to the centre, the edges, 100% and 45-degree steps, with guide lines like a photo editor. Photos keep their own gestures.
   const boardDown = (event: PointerEvent<HTMLDivElement>) => {
     if (!onChangeCard || (onChangeMedia && (event.target as Element).closest(".media-cell"))) return;
     if (!pointers.current.size) dragged.current = false;
@@ -333,23 +339,64 @@ export default function TweetArtwork({ project, className = "", onChangeCard, on
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     const points = [...pointers.current.values()];
     const center = middle(points);
-    const factor = from.distance && points.length > 1 ? spread(points) / from.distance : 1;
+    const pinching = points.length > 1;
+    const factor = from.distance && pinching ? spread(points) / from.distance : 1;
+    const twist = pinching ? turn(angleOf(points) - from.angle) : 0;
     const dx = center.x - from.center.x;
     const dy = center.y - from.center.y;
-    if (!dragged.current && Math.hypot(dx, dy) < 6 && Math.abs(factor - 1) < 0.03) return;
+    if (!dragged.current && Math.hypot(dx, dy) < 6 && Math.abs(factor - 1) < 0.03 && Math.abs(twist) < 3) return;
     dragged.current = true;
     const board = event.currentTarget;
     const shown = board.offsetWidth ? board.getBoundingClientRect().width / board.offsetWidth : 1;
-    onChangeCard({ cardX: Math.round(clamp(from.x + dx / shown, -1200, 1200)), cardY: Math.round(clamp(from.y + dy / shown, -2400, 2400)), cardScale: Math.round(clamp(from.scale * factor, 30, 200)) });
+    let x = clamp(from.x + dx / shown, -1200, 1200);
+    let y = clamp(from.y + dy / shown, -2400, 2400);
+    let scale = clamp(from.scale * factor, 30, 200);
+    let rotate = turn(from.rotate + twist);
+    const next: Guides = { cx: 0, cy: 0 };
+    if (pinching) {
+      if (Math.abs(scale - 100) < 3) scale = 100;
+      const step = Math.round(rotate / 45) * 45;
+      if (Math.abs(rotate - step) < 4) { rotate = step; next.snappedAngle = true; }
+      next.angle = Math.round(rotate);
+      next.scale = Math.round(scale);
+    }
+    const stack = board.querySelector<HTMLElement>(".tweet-stack");
+    if (stack) {
+      const radians = (rotate * Math.PI) / 180;
+      const w = (stack.offsetWidth * scale) / 100;
+      const h = (stack.offsetHeight * scale) / 100;
+      const boxW = Math.abs(w * Math.cos(radians)) + Math.abs(h * Math.sin(radians));
+      const boxH = Math.abs(w * Math.sin(radians)) + Math.abs(h * Math.cos(radians));
+      const reach = 9 / shown;
+      const snapAxis = (value: number, room: number): { value: number; kind?: "center" | "edge"; side?: -1 | 1 } => {
+        if (Math.abs(value) < reach) return { value: 0, kind: "center" };
+        if (room > 0) for (const side of [-1, 1] as const) if (Math.abs(value - side * room) < reach) return { value: side * room, kind: "edge", side };
+        return { value };
+      };
+      const sx = snapAxis(x, (board.offsetWidth - boxW) / 2);
+      const sy = snapAxis(y, (board.offsetHeight - boxH) / 2);
+      x = sx.value; y = sy.value;
+      next.x = sx.kind; next.xSide = sx.side; next.y = sy.kind; next.ySide = sy.side;
+    }
+    next.cx = x; next.cy = y;
+    const key = JSON.stringify([next.x, next.xSide, next.y, next.ySide, next.snappedAngle, next.scale === 100]);
+    if (key !== snapKey.current) {
+      snapKey.current = key;
+      if (next.x || next.y || next.snappedAngle || next.scale === 100) { try { navigator.vibrate?.(8); } catch { /* not supported */ } }
+    }
+    setGuides(next);
+    onChangeCard({ cardX: Math.round(x), cardY: Math.round(y), cardScale: Math.round(scale), cardRotate: Math.round(rotate) });
   };
   const boardUp = (event: PointerEvent<HTMLDivElement>) => {
     pointers.current.delete(event.pointerId);
     rebase();
+    if (!pointers.current.size) { setGuides(null); snapKey.current = ""; }
   };
   const cardX = appearance.cardX ?? 0;
   const cardY = appearance.cardY ?? 0;
   const cardScale = (appearance.cardScale ?? 100) / 100;
-  const cardMoved = cardX !== 0 || cardY !== 0 || cardScale !== 1;
+  const cardRotate = appearance.cardRotate ?? 0;
+  const cardMoved = cardX !== 0 || cardY !== 0 || cardScale !== 1 || cardRotate !== 0;
   const backgroundStyle: CSSProperties = appearance.stageType === "gradient"
     ? { background: appearance.stageGradient }
     : appearance.stageType === "image" && appearance.stageImage
@@ -359,10 +406,18 @@ export default function TweetArtwork({ project, className = "", onChangeCard, on
   const [stageW, stageH] = (appearance.ratio ?? "auto").split(":").map(Number);
   const stageMinHeight = appearance.centerCard && stageH && project.postType !== "thread" ? Math.round((appearance.postWidth * stageH) / stageW) + 72 : undefined;
   return (
-    <div ref={boardRef} className={`tweet-artboard ${appearance.plain ? "is-plain" : ""} ${onChangeCard ? "is-movable" : ""} ${className}`} onPointerDown={boardDown} onPointerMove={boardMove} onPointerUp={boardUp} onPointerCancel={boardUp} onClickCapture={(event) => { if (dragged.current) { event.stopPropagation(); event.preventDefault(); dragged.current = false; } }} style={{ "--artboard-width": `${appearance.postWidth + 80}px`, "--stage-opacity": appearance.stageOpacity / 100, minHeight: stageMinHeight } as CSSProperties}>
+    <div ref={boardRef} className={`tweet-artboard ${appearance.plain ? "is-plain" : ""} ${onChangeCard ? "is-movable" : ""} ${className}`} onPointerDown={boardDown} onPointerMove={boardMove} onPointerUp={boardUp} onPointerCancel={boardUp} onDragStart={(event) => { if (onChangeCard) event.preventDefault(); }} onClickCapture={(event) => { if (dragged.current) { event.stopPropagation(); event.preventDefault(); dragged.current = false; } }} style={{ "--artboard-width": `${appearance.postWidth + 80}px`, "--stage-opacity": appearance.stageOpacity / 100, minHeight: stageMinHeight } as CSSProperties}>
       <div className="artboard-background" style={appearance.plain ? { background: appearance.background } : backgroundStyle} />
+      {guides && (
+        <div className="snap-layer" aria-hidden="true">
+          {guides.x && <span className={`snap-line snap-v ${guides.x === "center" ? "" : `is-edge ${guides.xSide === 1 ? "to-right" : "to-left"}`}`} />}
+          {guides.y && <span className={`snap-line snap-h ${guides.y === "center" ? "" : `is-edge ${guides.ySide === 1 ? "to-bottom" : "to-top"}`}`} />}
+          {guides.snappedAngle && <span className="snap-line snap-angle" style={{ left: `calc(50% + ${guides.cx}px)`, top: `calc(50% + ${guides.cy}px)`, transform: `translate(-50%, -50%) rotate(${guides.angle}deg)` }} />}
+          {guides.angle !== undefined && <span className="snap-badge">{guides.angle}° · {guides.scale}%</span>}
+        </div>
+      )}
       {appearance.watermark && <img className={`watermark ${appearance.watermarkCorner}`} src={appearance.watermark} alt="" />}
-      <div className="tweet-stack" style={cardMoved ? { transform: `translate(${cardX}px, ${cardY}px) scale(${cardScale})` } : undefined}>
+      <div className="tweet-stack" style={cardMoved ? { transform: `translate(${cardX}px, ${cardY}px) rotate(${cardRotate}deg) scale(${cardScale})` } : undefined}>
         <SinglePost project={project} onChangeMedia={onChangeMedia} onEditMedia={onEditMedia} onEditText={onEditText} onEditProfile={onEditProfile} />
         {project.postType === "thread" && project.threadPosts.map((text, index) => (
           <div className="thread-followup" key={`thread-${index}`}>
